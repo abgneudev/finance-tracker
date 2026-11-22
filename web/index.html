@@ -7,171 +7,358 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23ffb000'/%3E%3Ctext x='32' y='47' font-size='42' font-family='monospace' font-weight='700' text-anchor='middle' fill='%23000'%3E%E2%82%B9%3C/text%3E%3C/svg%3E">
 <style>
   :root {
-    color-scheme: dark;  /* native date picker, calendar icon and scrollbars in dark */
-    --bg: #0a0a0a; --line: #242424; --text: #e8e8e8; --dim: #8a8a8a;
-    --amber: #ffb000; --green: #22c55e; --red: #ef4444; --blue: #3b82f6;
-    /* sidebar: a muted, warm step up from black */
+    color-scheme: dark;
+    --bg: #090909; --card: #0f0f0f; --card-line: #1e1e1e; --line: #1e1e1e; --row-line: #171717;
+    --text: #ececec; --text-2: #bdbdbd; --dim: #7d7d7d; --faint: #4d4d4d;
+    --amber: #ffb000; --green: #22c55e; --red: #ef4444; --blue: #3b82f6; --violet: #a78bfa;
     --side: #15130d; --side-line: #262213; --side-text: #b3aa8f; --side-hover: #1e1b11; --side-on: #2a2516;
-    /* buttons: yellow is only for the main action; everything else is grey */
-    --btn: #262626; --btn-hover: #313131; --btn-text: #e4e4e4;
+    --btn: #232323; --btn-hover: #2e2e2e; --btn-text: #e4e4e4;
+    --sel: #1b170c; --sel-line: #6b5517; --drawer: #15120a;
     --mono: "JetBrains Mono", "Cascadia Mono", "Cascadia Code", Consolas, "DejaVu Sans Mono", monospace;
+    /* type scale: label 11 · secondary (grey) 12 · content (white) 14 · stat 18 · hero 40 */
+    --fs-label: 11px; --fs-2: 12px; --fs-1: 14px;
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); font: 13px/1.5 var(--mono); }
-  .dim { color: var(--dim); }
+  html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); font: var(--fs-1)/1.5 var(--mono); }
+  :focus-visible { outline: 1px solid var(--amber); outline-offset: 1px; }
+  .dim { color: var(--dim); font-size: var(--fs-2); }
   .in { color: var(--green); } .out { color: var(--red); }
   .spacer { flex: 1; }
+  .num { font-variant-numeric: tabular-nums; }
 
-  /* ---------- layout: sidebar + main ---------- */
-  .app { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+  .label { font-size: var(--fs-label); letter-spacing: .07em; text-transform: uppercase; color: var(--dim); font-weight: 700; }
+  .hero-v { font-size: 40px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.05; color: var(--green); letter-spacing: -.02em; }
+
+  svg.ic { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round;
+           stroke-linejoin: round; vertical-align: -3px; flex: none; }
+  svg.ic.lg { width: 18px; height: 18px; }
+  kbd { font: 10px var(--mono); color: var(--dim); border: 1px solid #333; padding: 0 5px; line-height: 16px; display: inline-block; }
+
+  /* ---------- layout ---------- */
+  .app { display: grid; grid-template-columns: 228px 1fr; min-height: 100vh; }
   .side { background: var(--side); border-right: 1px solid var(--side-line); display: flex; flex-direction: column;
           padding: 18px 12px; gap: 18px; position: sticky; top: 0; height: 100vh; }
   .brand { display: flex; align-items: center; gap: 10px; padding: 0 6px; }
   .logo { width: 30px; height: 30px; background: var(--amber); color: #000; display: grid; place-items: center; font-weight: 700; font-size: 17px; }
-  .brand b { display: block; color: var(--amber); letter-spacing: .06em; }
+  .brand b { display: block; color: var(--amber); letter-spacing: .06em; font-size: 13px; }
   .brand small { display: block; color: var(--side-text); font-size: 10px; letter-spacing: .08em; }
   .menu { display: flex; flex-direction: column; gap: 2px; }
-  .menu button { display: flex; align-items: center; justify-content: space-between; background: transparent; border: 0;
-                 border-left: 2px solid transparent; color: var(--side-text); font: inherit; font-weight: 700;
-                 letter-spacing: .04em; padding: 9px 10px; cursor: pointer; text-align: left; }
+  .menu button { display: grid; grid-template-columns: 1fr auto; align-items: center; row-gap: 1px; background: transparent; border: 0;
+                 border-left: 2px solid transparent; color: var(--side-text); font: 700 13px var(--mono); letter-spacing: .04em;
+                 padding: 8px 10px; cursor: pointer; text-align: left; }
+  .menu .mi { display: inline-flex; align-items: center; gap: 10px; }
+  .menu .mv { grid-column: 1 / -1; padding-left: 28px; font-size: 11px; font-weight: 400; letter-spacing: 0; opacity: .7;
+              font-variant-numeric: tabular-nums; display: flex; gap: 6px; align-items: center; min-height: 16px; }
+  .menu kbd { color: var(--side-text); border-color: var(--side-line); }
   .menu button:hover { background: var(--side-hover); color: #ddd3b4; }
   .menu button.on { background: var(--side-on); color: var(--amber); border-left-color: var(--amber); }
-  kbd { font: 10px var(--mono); color: #6f6750; border: 1px solid #3a3421; padding: 0 5px; }
-  .menu button.on kbd { color: var(--amber); border-color: #5a4a1a; }
+  .menu button.on .mv { color: var(--text); opacity: 1; }
   .side-foot { margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding: 0 6px; font-size: 11px; color: var(--side-text); }
   .side-foot .bad { color: var(--red); font-weight: 700; }
-  .main { min-width: 0; display: flex; flex-direction: column; }
+  .main { min-width: 0; display: flex; flex-direction: column; padding: 0 24px 24px; gap: 16px; }
+
+  /* ---------- command line ---------- */
+  .cmdbar { position: sticky; top: 0; z-index: 10; display: flex; gap: 8px; padding: 12px 0; background: var(--bg); border-bottom: 1px solid var(--line); }
+  .cmd-trigger { flex: 1; display: flex; align-items: center; gap: 10px; background: #0d0d0d; border: 1px solid #262626; color: var(--dim);
+                 font: var(--fs-2) var(--mono); padding: 7px 12px; cursor: text; text-align: left; min-width: 0; }
+  .cmd-trigger:hover { border-color: #3a3a3a; color: var(--text-2); }
+  .cmd-trigger .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .prompt { color: var(--amber); font-weight: 700; }
+  .go { color: #000; background: var(--amber); font-size: 10px; font-weight: 700; padding: 0 5px; line-height: 16px; }
 
   /* ---------- buttons ---------- */
-  button.key { background: var(--btn); color: var(--btn-text); border: 1px solid transparent; font: inherit; font-weight: 700;
-               padding: 6px 14px; cursor: pointer; white-space: nowrap; }
+  button.key { display: inline-flex; align-items: center; gap: 6px; background: var(--btn); color: var(--btn-text);
+               border: 1px solid transparent; font: 700 var(--fs-2) var(--mono); padding: 7px 14px; cursor: pointer; white-space: nowrap; }
   button.key:hover:not(:disabled) { background: var(--btn-hover); }
   button.key.primary { background: var(--amber); color: #000; }
   button.key.primary:hover:not(:disabled) { background: #ffc233; }
-  button.key.on { background: #2e2815; color: var(--amber); border-color: #6b5517; }
+  button.key.primary kbd { color: #000; border-color: rgba(0,0,0,.35); }
+  button.key.on { background: #2e2815; color: var(--amber); border-color: var(--sel-line); }
   button.key:disabled { opacity: .35; cursor: default; }
-  button.key.block { width: 100%; padding: 9px 12px; }
-  button.key.busy { animation: pulse 1s infinite; }
+  button.key.block { width: 100%; padding: 9px 12px; justify-content: center; }
+  button.key.busy svg { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .count { background: var(--amber); color: #000; padding: 0 6px; font-size: 11px; font-weight: 700; }
+  .link { background: none; border: 0; color: var(--dim); font: var(--fs-2) var(--mono); cursor: pointer; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+  .link:hover { color: var(--amber); }
 
-  /* ---------- header ---------- */
-  .query { display: flex; align-items: center; gap: 16px; padding: 18px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  /* ---------- hero ---------- */
+  .top { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px 40px; padding: 6px 0 4px; flex-wrap: wrap; }
+  .top .stack { display: flex; flex-direction: column; gap: 6px; }
+  .top .meta { color: var(--dim); font-size: var(--fs-2); }
+  .hero-side { display: flex; flex-wrap: wrap; row-gap: 12px; }
+  .hs { display: flex; flex-direction: column; gap: 3px; padding: 0 20px; border-left: 1px solid var(--line); min-width: 130px; }
+  .hs-v { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .hs-s { font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; }
   .badge { background: var(--green); color: #000; font-weight: 700; padding: 1px 8px; display: inline-flex; align-items: center; gap: 6px; }
   .badge.stale { background: var(--red); }
   .badge .dot { width: 6px; height: 6px; background: #000; border-radius: 50%; animation: pulse 2s infinite; }
   @keyframes pulse { 50% { opacity: .2; } }
-  .headline { font-size: 22px; font-weight: 700; }
-  .headline .num { color: var(--green); }
-  .banner { display: flex; align-items: center; gap: 14px; padding: 10px 20px; background: #1f1700; border-bottom: 1px solid var(--amber);
+  .banner { display: flex; align-items: center; gap: 14px; padding: 10px 16px; background: #1f1700; border: 1px solid var(--sel-line);
             color: var(--amber); font-weight: 700; flex-wrap: wrap; }
 
+  /* ---------- cards ---------- */
+  .card { background: var(--card); border: 1px solid var(--card-line); padding: 18px 20px; min-width: 0; }
+  .card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+  .card-head .ic { color: var(--amber); }
+  .card-head h2 { margin: 0; font-size: var(--fs-2); letter-spacing: .08em; text-transform: uppercase; color: var(--text); }
+  .card-head .meta { color: var(--dim); font-size: var(--fs-label); }
+  .view { display: flex; flex-direction: column; gap: 16px; }
+  .grid-bank { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
+  .grid-bank .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .grid-bank .col > .card:last-child { flex: 1; display: flex; flex-direction: column; }
+  .cats-card { display: flex; flex-direction: column; }
+  .cats-card .catlist { flex: 1; min-height: 0; overflow: auto; }
+  @media (min-width: 1101px) {
+    /* right card takes the left column's height and scrolls instead of stretching it */
+    .grid-bank .cats-card { contain: size; }
+  }
+
   /* ---------- bank toolbar ---------- */
-  .toolbar { display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .toolbar .sep { width: 1px; height: 22px; background: var(--line); margin: 0 6px; }
-  select.month { background: var(--btn); color: var(--btn-text); border: 1px solid transparent; font: inherit; font-weight: 700;
-                 padding: 6px 10px; cursor: pointer; min-width: 150px; }
+  select.month { background: var(--btn); color: var(--btn-text); border: 1px solid transparent; font: 700 var(--fs-2) var(--mono);
+                 padding: 7px 10px; cursor: pointer; min-width: 150px; }
   select.month:focus { outline: none; border-color: #555; }
-  .filter { background: #111; border: 1px solid #333; color: var(--text); font: inherit; padding: 6px 10px; width: 220px; }
+  .filter { background: #111; border: 1px solid #2e2e2e; color: var(--text); font: 13px var(--mono); padding: 6px 10px; width: 220px; }
   .filter:focus { outline: none; border-color: var(--amber); }
+  .catfilter { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--sel-line); color: var(--amber); padding: 5px 8px;
+               background: var(--sel); cursor: pointer; font-weight: 700; font-size: var(--fs-2); }
 
-  /* ---------- panels ---------- */
-  h2 { color: var(--amber); font-size: 13px; margin: 0 0 12px; letter-spacing: .02em; }
-  .panels { display: grid; grid-template-columns: 1fr 1.4fr; border-bottom: 1px solid var(--line); }
-  .panel { padding: 16px 20px 18px; border-right: 1px solid var(--line); min-width: 0; }
-  .panel:last-child { border-right: none; }
-  .cols2 { display: grid; grid-template-columns: 3fr 2fr; border-bottom: 1px solid var(--line); }
-  .cols2 > section { padding: 16px 20px 20px; border-right: 1px solid var(--line); min-width: 0; }
-  .cols2 > section:last-child { border-right: none; }
-  .wide { padding: 16px 20px 20px; border-bottom: 1px solid var(--line); }
+  /* ---------- cash flow ---------- */
+  .flow { display: flex; flex-direction: column; gap: 8px; padding-bottom: 14px; border-bottom: 1px solid var(--row-line); }
+  .flow-row { display: grid; grid-template-columns: 34px 1fr 110px; align-items: center; gap: 10px; }
+  .flow-row .v { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .fbar { display: flex; gap: 2px; height: 10px; background: #151515; }
+  .fbar span { display: block; height: 100%; min-width: 2px; }
+  .rows .row { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 8px; padding: 7px 0;
+               border-bottom: 1px solid var(--row-line); color: var(--text); }
+  .rows .row:last-child { border-bottom: 0; }
+  .rows .row .v { text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
+  .rows .row .ic { color: var(--dim); }
+  .rows .sw { width: 8px; height: 8px; display: block; margin-left: 3px; }
+  .rows .row.warn, .rows .row.warn .v, .rows .row.warn .ic { color: var(--amber); cursor: pointer; }
+  .rows .row.warn:hover { background: #141005; }
 
-  .kv { display: grid; grid-template-columns: 1fr auto; row-gap: 3px; }
-  .kv .v { text-align: right; font-variant-numeric: tabular-nums; }
-  .kv .strong { color: var(--text); font-weight: 700; border-top: 1px solid var(--line); padding-top: 6px; margin-top: 4px; }
-  .stack { display: flex; height: 10px; margin: 14px 0 8px; gap: 2px; }
-  .legend { display: flex; gap: 14px; color: var(--dim); font-size: 11px; flex-wrap: wrap; }
-  .legend i { display: inline-block; width: 8px; height: 8px; margin-right: 5px; }
-  .note { color: var(--dim); font-size: 11px; margin-top: 10px; }
-  svg.trend { width: 100%; height: 86px; display: block; }
+  /* ---------- balance trend ---------- */
+  .trend-wrap { position: relative; cursor: crosshair; flex: 1; min-height: 140px; }
+  svg.trend { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .tx { position: absolute; top: 0; bottom: 0; width: 1px; background: #555; pointer-events: none; }
+  .tdot { position: absolute; width: 7px; height: 7px; background: var(--amber); transform: translate(-50%, -50%); pointer-events: none; }
+  .tip { position: absolute; top: 2px; background: #1a1a1a; border: 1px solid #3a3a3a; padding: 1px 8px; font-size: var(--fs-2);
+         white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; z-index: 2; }
+  .inline-stats { display: flex; gap: 28px; margin-top: 12px; }
+  .inline-stats > div { display: flex; flex-direction: column; gap: 2px; }
+  .inline-stats .num { font-weight: 700; font-size: 15px; }
 
-  .big { font-size: 34px; font-weight: 700; color: var(--green); margin: 4px 0 14px; font-variant-numeric: tabular-nums; }
-  .parts .row { display: grid; grid-template-columns: 1fr auto 56px; gap: 10px; padding: 5px 0; border-bottom: 1px solid #151515; }
-  .parts .v, .parts .p { text-align: right; font-variant-numeric: tabular-nums; }
-  .parts .p { color: var(--dim); }
-  .alloc { display: flex; height: 12px; gap: 2px; margin: 16px 0 8px; }
+  /* ---------- categories ---------- */
+  .catlist .row { display: grid; grid-template-columns: 22px 1fr auto 44px; align-items: center; gap: 4px 10px;
+                  padding: 8px 6px; cursor: pointer; border: 1px solid transparent; border-bottom-color: var(--row-line); }
+  .catlist .row:hover { background: #141414; }
+  .catlist .row.on { border-color: var(--sel-line); background: var(--sel); }
+  .catlist .row.on .fill { background: var(--amber); }
+  .catlist .row .ic { color: var(--text-2); }
+  .catlist .n { color: var(--faint); font-size: var(--fs-label); margin-left: 6px; }
+  .catlist .v { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+  .catlist .p { text-align: right; color: var(--dim); font-size: var(--fs-label); }
+  .track { grid-column: 2 / -1; height: 4px; background: #1c1c1c; }
+  .fill { height: 100%; background: var(--blue); }
+  .empty-note { color: var(--dim); padding: 6px 0; font-size: var(--fs-2); }
+
+  /* ---------- overview ---------- */
+  .alloc { display: flex; height: 18px; gap: 2px; margin: 4px 0 8px; }
+  .parts .grp { display: grid; grid-template-columns: 1fr auto 48px; gap: 10px; align-items: baseline; padding: 14px 0 6px;
+                border-bottom: 1px solid #2a2a2a; color: var(--text); font-weight: 700; }
+  .parts .grp .label { color: var(--text); }
+  .parts .grp .p { text-align: right; font-size: var(--fs-2); }
+  .parts .row { display: grid; grid-template-columns: 14px 1fr auto 48px; align-items: center; gap: 10px; padding: 7px 0 7px 8px;
+                border-bottom: 1px solid var(--row-line); color: var(--dim); font-size: var(--fs-2); }
+  .parts .row i { width: 10px; height: 10px; display: block; }
+  .parts .v { text-align: right; font-variant-numeric: tabular-nums; }
+  .note { color: var(--dim); font-size: var(--fs-label); margin-top: 14px; }
 
   /* ---------- tables ---------- */
-  .ledger { flex: 1; display: flex; flex-direction: column; padding: 16px 20px 0; min-height: 260px; }
-  .scroll { overflow: auto; flex: 1; max-height: 56vh; }
+  .scroll { overflow: auto; max-height: 62vh; }
   table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th { position: sticky; top: 0; background: var(--card); color: var(--dim); text-align: left; font-size: var(--fs-label); letter-spacing: .07em;
+       font-weight: 700; padding: 8px; border-bottom: 1px solid #2a2a2a; white-space: nowrap; z-index: 1; }
+  td { padding: 7px 8px; border-bottom: 1px solid var(--row-line); white-space: nowrap; color: var(--text); }
+  td.payee, td.name { max-width: 0; width: 100%; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+  td.date { color: var(--dim); font-size: var(--fs-2); }
+  td.bal { color: var(--text-2); font-size: 13px; }
+  td.dim { font-size: var(--fs-2); }
+  th.r, td.r { text-align: right; }
   th.sort { cursor: pointer; user-select: none; }
   th.sort:hover { color: var(--text); }
   th.sort.on { color: var(--amber); }
   th .arrow { display: inline-block; width: 10px; margin-left: 4px; }
-  th { position: sticky; top: 0; background: var(--bg); color: var(--dim); text-align: left; font-weight: 700; padding: 6px 8px; border-bottom: 1px solid var(--line); }
-  td { padding: 5px 8px; border-bottom: 1px solid #151515; white-space: nowrap; }
-  td.payee, td.name { max-width: 0; width: 100%; overflow: hidden; text-overflow: ellipsis; }
-  th.r, td.r { text-align: right; }
-  tr:hover td { background: #131a24; }
+  tbody tr:hover td { background: #131a24; }
+  tr.newday td { border-top: 1px solid #2c2c2c; }
+  tr.sel td { background: var(--sel); }
+  tr.sel td:first-child { box-shadow: inset 2px 0 0 var(--amber); }
   tr.fresh td { animation: fresh 2.5s ease-out; }
   @keyframes fresh { from { background: rgba(255,176,0,.25); } to { background: transparent; } }
-  tr.total td { font-weight: 700; border-top: 1px solid var(--line); }
-  .tag { font-size: 11px; padding: 0 6px; border: 1px solid var(--line); color: var(--dim); }
+  tr.total td { font-weight: 700; color: var(--text); border-top: 1px solid #2a2a2a; border-bottom: 0; }
+  tfoot td { position: sticky; bottom: 0; background: var(--card); border-top: 1px solid #2a2a2a; border-bottom: 0; font-weight: 700; }
+  td.empty-row { color: var(--dim); padding: 24px 8px; white-space: normal; font-size: var(--fs-2); }
+  .tag { font-size: var(--fs-label); padding: 0 6px; border: 1px solid var(--line); color: var(--dim); }
+  td.cat { width: 1%; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; background: transparent; border: 1px solid #2a2a2a; color: var(--text-2);
+          font: var(--fs-2) var(--mono); padding: 1px 8px; cursor: pointer; white-space: nowrap; }
+  .chip:hover { border-color: #555; color: var(--text); }
+  .chip.auto { color: #9a9a9a; }
+  .chip.todo { border: 1px dashed #8a6a12; color: var(--amber); }
+  .chip.todo:hover { background: #1f1700; }
+  .k-income { color: var(--green); } .k-invest { color: var(--violet); } .k-transfer, .k-ignore { color: var(--dim); }
+  .wbar { display: inline-block; width: 56px; height: 4px; background: #1c1c1c; vertical-align: middle; margin-right: 8px; }
+  .wbar i { display: block; height: 100%; }
 
   /* ---------- gold ---------- */
-  .goldhead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
-  .goldhead h2 { margin: 0; }
-  .ratechip { color: var(--dim); }
-  .ratechip b { color: var(--amber); }
+  .ratechip { color: var(--dim); font-size: var(--fs-2); }
+  .ratechip b { color: var(--amber); font-size: var(--fs-1); }
+  .gold-sum { color: var(--dim); margin: -6px 0 12px; font-size: var(--fs-2); }
+  .gold-sum b { color: var(--text); font-size: var(--fs-1); }
   .seg { display: inline-flex; background: var(--btn); }
-  .seg button { background: transparent; color: var(--dim); border: 0; font: inherit; font-weight: 700; padding: 6px 12px; cursor: pointer; }
+  .seg button { background: transparent; color: var(--dim); border: 0; font: 700 var(--fs-2) var(--mono); padding: 7px 12px; cursor: pointer; }
   .seg button.on { background: #3a3a3a; color: var(--text); }
-  form.fields { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--line); }
-  form.fields label { display: flex; flex-direction: column; gap: 4px; color: var(--dim); font-size: 11px; font-weight: 700; letter-spacing: .03em; }
-  form.fields label.grow { flex: 1; min-width: 180px; }
-  form.fields input { background: #111; border: 1px solid #333; color: var(--text); font: 13px var(--mono); padding: 7px 10px; width: 160px; }
-  form.fields label.grow input { width: 100%; }
-  form.fields input:focus { outline: none; border-color: var(--amber); }
-  form.fields input::-webkit-calendar-picker-indicator { cursor: pointer; opacity: .8; }
-  form.fields button { height: 33px; }
-  button.x { background: none; border: 0; color: var(--dim); cursor: pointer; font: inherit; }
+  .fields { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+  .fields label { display: flex; flex-direction: column; gap: 5px; color: var(--dim); font-size: var(--fs-label); font-weight: 700; letter-spacing: .05em; }
+  .fields label.grow { flex: 1; min-width: 180px; }
+  .fields input { background: #0b0b0b; border: 1px solid #2e2e2e; color: var(--text); font: 13px var(--mono); padding: 7px 10px; width: 160px; }
+  .fields label.grow input { width: 100%; }
+  .fields input:focus { outline: none; border-color: var(--amber); }
+  .fields input::-webkit-calendar-picker-indicator { cursor: pointer; opacity: .8; }
+  .fields button { height: 33px; }
+  form.inline { margin-top: 18px; padding-top: 16px; border-top: 1px dashed #2a2a2a; }
+    /* gold tray: fixed to the bottom of the window, full width, slides up when opened */
+    .drawer { position: fixed; left: 228px; right: 0; bottom: 0; z-index: 30; padding: 16px 24px 20px;
+            background: var(--amber); color: #000; box-shadow: 0 -14px 36px rgba(0,0,0,.65);
+            animation: tray-up .18s ease-out; }
+  @keyframes tray-up { from { transform: translateY(100%); } to { transform: none; } }
+  .drawer-head { display: flex; align-items: center; margin-bottom: 12px; }
+  .drawer-head .label { color: #000; font-size: var(--fs-2); }
+  .drawer .fields label { color: rgba(0,0,0,.72); }
+  .drawer .fields input { background: #0b0b0b; border-color: #000; color: var(--text); }
+  .drawer .fields input:focus { border-color: #000; outline: 2px solid #000; outline-offset: 1px; }
+  .drawer button.key.primary { background: #000; color: var(--amber); }
+  .drawer button.key.primary:hover:not(:disabled) { background: #1c1c1c; }
+  .drawer button.x { color: #000; font-weight: 700; }
+  .drawer button.x:hover { color: #000; text-decoration: underline; }
+  /* keep the last rows of the page reachable while the tray is open */
+  .main:has(#gold-add:not([hidden])) { padding-bottom: 180px; }
+  button.x { background: none; border: 0; color: var(--dim); cursor: pointer; font: var(--fs-2) var(--mono); }
   button.x:hover { color: var(--red); }
 
+  /* ---------- category picker ---------- */
+  .picker { position: absolute; z-index: 20; background: #121212; border: 1px solid #3a3a3a; padding: 14px; width: 370px;
+            box-shadow: 0 12px 30px rgba(0,0,0,.6); }
+  .picker .who { color: var(--text); font-weight: 700; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .picker .pick-q { width: 100%; margin-top: 10px; background: #0d0d0d; border: 1px solid #2e2e2e; color: var(--text); font: var(--fs-2) var(--mono); padding: 6px 8px; }
+  .picker .pick-q:focus { outline: none; border-color: var(--amber); }
+  .picker h4 { color: var(--dim); font-size: 10px; letter-spacing: .07em; margin: 12px 0 6px; }
+  .picker .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .picker .grid button { display: flex; align-items: center; gap: 8px; background: #1a1a1a; border: 1px solid transparent; color: #ddd;
+                         font: var(--fs-2) var(--mono); padding: 6px 8px; cursor: pointer; text-align: left; }
+  .picker .grid button:hover { background: #262626; }
+  .picker .grid button.on { border-color: var(--amber); color: var(--amber); }
+  .picker label { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: var(--dim); font-size: var(--fs-2); cursor: pointer; }
+  .picker label input { accent-color: var(--amber); }
+  .picker .foot { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+  .picker .foot .link:hover { color: var(--red); }
+
+  /* ---------- palette + help ---------- */
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.62); z-index: 40; display: flex; justify-content: center;
+             align-items: flex-start; padding-top: 12vh; }
+  .pal { width: min(620px, 92vw); background: #101010; border: 1px solid #3a3a3a; box-shadow: 0 20px 50px rgba(0,0,0,.7); }
+  .pal-in { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid #262626; }
+  .pal-in input { flex: 1; background: none; border: 0; color: var(--text); font: 15px var(--mono); outline: none; min-width: 0; }
+  .pal-list { max-height: 50vh; overflow: auto; padding: 6px 0; }
+  .pal-it { display: grid; grid-template-columns: 96px 1fr auto auto; gap: 12px; align-items: center; width: 100%; background: none; border: 0;
+            border-left: 2px solid transparent; color: var(--text-2); font: inherit; padding: 7px 14px; text-align: left; cursor: pointer; }
+  .pal-it.on { background: var(--sel); border-left-color: var(--amber); color: var(--text); }
+  .pal-it .code { color: var(--amber); font-weight: 700; font-size: var(--fs-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pal-it .lab { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pal-it .grp { color: var(--faint); font-size: 10px; letter-spacing: .07em; }
+  .pal-empty { padding: 14px; color: var(--dim); font-size: var(--fs-2); }
+  .pal-foot { padding: 8px 14px; border-top: 1px solid #262626; color: var(--dim); font-size: 11px; display: flex; gap: 16px; flex-wrap: wrap; }
+  .keys { display: grid; grid-template-columns: auto 1fr; gap: 8px 18px; padding: 16px; align-items: center; font-size: 13px; }
+  .keys span:nth-child(odd) { text-align: right; }
+
   /* ---------- feedback ---------- */
-  .synclog { border-top: 1px solid var(--line); padding: 10px 20px; color: var(--dim); font-size: 12px; position: relative; margin-top: auto; }
+  .synclog { background: var(--card); border: 1px solid var(--card-line); padding: 10px 16px; color: var(--dim); font-size: var(--fs-2); position: relative; }
   .synclog pre { margin: 0; white-space: pre-wrap; font: inherit; }
-  .synclog .close { position: absolute; right: 16px; top: 8px; cursor: pointer; color: var(--dim); background: none; border: 0; font: inherit; }
-  .toast { position: fixed; right: 24px; bottom: 24px; background: var(--amber); color: #000; font-weight: 700; padding: 8px 14px;
-           opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 10; }
+  .synclog .close { position: absolute; right: 12px; top: 8px; cursor: pointer; color: var(--dim); background: none; border: 0; font: inherit; }
+  .toast { position: fixed; right: 24px; bottom: 24px; background: var(--amber); color: #000; font-weight: 700; font-size: 13px; padding: 8px 14px;
+           opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 50; }
   .toast.bad { background: var(--red); color: #fff; }
   .toast.show { opacity: 1; }
-  .empty { padding: 40px 20px; color: var(--dim); }
+  .empty { padding: 30px 0; color: var(--dim); }
 
-  /* ---------- narrow screens: sidebar becomes a top bar ---------- */
-  @media (max-width: 860px) {
+  @media (max-width: 1100px) {
+    .grid-bank { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 760px) {
     .app { grid-template-columns: 1fr; }
     .side { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 10px; gap: 10px; }
-    .brand small, .side-foot .sync { display: none; }
+    .brand small, .side-foot .sync, .menu .mv, .menu kbd, .cmd-trigger kbd { display: none; }
     .menu { flex-direction: row; }
     .menu button { border-left: 0; border-bottom: 2px solid transparent; padding: 6px 8px; }
     .menu button.on { border-bottom-color: var(--amber); }
-    .menu kbd { display: none; }
     .side-foot { margin: 0; }
     .side > .key.block { width: auto; order: 9; }
-    .panels, .cols2 { grid-template-columns: 1fr; }
-    .panel, .cols2 > section { border-right: none; border-bottom: 1px solid var(--line); }
+    .main { padding: 0 12px 16px; }
+    .hero-v { font-size: 32px; }
+    .hs { padding: 0 14px; min-width: 0; }
     .filter { width: 140px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
   }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-overview" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v9h9"/></symbol>
+    <symbol id="i-bank" viewBox="0 0 24 24"><path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/></symbol>
+    <symbol id="i-trend" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></symbol>
+    <symbol id="i-sync" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4.5h-4.5"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="i-review" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.6.3-1 .8-1 1.5v.4"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 4v16h16"/><path d="M8 14l3.5-4 3 3 4.5-6"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8L3 12z"/><path d="M7.5 7.5h.01" stroke-width="3"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01" stroke-width="2"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-food" viewBox="0 0 24 24"><path d="M6 3v7a2 2 0 0 0 4 0V3M8 10v11M17 21V3c-2.2 1.2-3.5 4-3.5 8H17"/></symbol>
+    <symbol id="i-cart" viewBox="0 0 24 24"><path d="M3 4h2.2l2.3 11h10.2L20 7.5H6.4"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="16.5" cy="19" r="1.4"/></symbol>
+    <symbol id="i-car" viewBox="0 0 24 24"><path d="M5 16v-4.5L7 7h10l2 4.5V16M3.5 16h17M5 11.5h14"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="16.5" cy="17.5" r="1.5"/></symbol>
+    <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5 8h14l-1 13H6L5 8zM9 8V6.5a3 3 0 0 1 6 0V8"/></symbol>
+    <symbol id="i-health" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 3L5 14h6l-1 7 8-11h-6l1-7z"/></symbol>
+    <symbol id="i-scissors" viewBox="0 0 24 24"><circle cx="6" cy="7" r="2.5"/><circle cx="6" cy="17" r="2.5"/><path d="M8.2 8.3L20 18M8.2 15.7L20 6"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3V9z"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-5 6-5s6 1.7 6 5"/><circle cx="17" cy="9" r="2.3"/><path d="M16.5 14.2c2.6.2 4.5 1.9 4.5 4.8"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 24 24"><path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3"/></symbol>
+    <symbol id="i-income" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></symbol>
+    <symbol id="i-transfer" viewBox="0 0 24 24"><path d="M4 8h15l-3.5-3.5M20 16H5l3.5 3.5"/></symbol>
+    <symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></symbol>
+    <symbol id="i-coin" viewBox="0 0 24 24"><ellipse cx="12" cy="7" rx="7" ry="3"/><path d="M5 7v5c0 1.7 3.1 3 7 3s7-1.3 7-3V7M5 12v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  </defs>
+</svg>
 <div class="app">
   <aside class="side">
     <div class="brand"><span class="logo">₹</span><div><b>TREASURY</b><small>NATION OF ONE</small></div></div>
-    <button class="key primary block" id="sync">SYNC GMAIL <kbd style="color:#000;border-color:#00000055">S</kbd></button>
+    <button class="key primary block" id="sync" title="check Gmail for new statements (S)"><svg class="ic"><use href="#i-sync"/></svg><span id="sync-label">SYNC GMAIL</span><kbd>S</kbd></button>
     <nav class="menu">
-      <button data-view="overview"><span>OVERVIEW</span><kbd>1</kbd></button>
-      <button data-view="bank"><span>BANK</span><kbd>2</kbd></button>
-      <button data-view="invest"><span>INVESTMENTS</span><kbd>3</kbd></button>
+      <button data-view="overview"><span class="mi"><svg class="ic lg"><use href="#i-overview"/></svg>OVERVIEW</span><kbd>1</kbd><span class="mv" id="nv-overview"></span></button>
+      <button data-view="bank"><span class="mi"><svg class="ic lg"><use href="#i-bank"/></svg>BANK</span><kbd>2</kbd><span class="mv" id="nv-bank"></span></button>
+      <button data-view="invest"><span class="mi"><svg class="ic lg"><use href="#i-trend"/></svg>INVESTMENTS</span><kbd>3</kbd><span class="mv" id="nv-invest"></span></button>
     </nav>
     <div class="side-foot">
       <span><span class="badge" id="live"><span class="dot"></span>LIVE</span></span>
@@ -180,11 +367,20 @@
   </aside>
 
   <main class="main">
-    <header class="query">
-      <span class="dim" id="accounts">&gt; loading…</span>
-      <span class="headline"><span id="hlabel">NET WORTH</span>: <span class="num" id="cash">—</span></span>
-      <span class="spacer"></span>
-      <span class="dim" id="asof"></span>
+    <div class="cmdbar">
+      <button class="cmd-trigger" id="cmd-open" title="command line (Ctrl K)">
+        <span class="prompt">&gt;</span><span class="t">type a command, month, category or payee</span><span class="go">&lt;GO&gt;</span><kbd>Ctrl K</kbd>
+      </button>
+      <button class="key" id="help-open" title="keyboard shortcuts (?)">?</button>
+    </div>
+
+    <header class="top">
+      <div class="stack">
+        <span class="label" id="hlabel">NET WORTH</span>
+        <span class="hero-v" id="cash">—</span>
+        <span class="meta"><span id="accounts"></span><span id="asof"></span></span>
+      </div>
+      <div class="hero-side" id="hero-side"></div>
     </header>
 
     <div class="banner" id="loginbar" hidden>
@@ -193,63 +389,67 @@
     </div>
 
     <!-- ===================== OVERVIEW ===================== -->
-    <div id="view-overview" hidden>
-      <div class="cols2">
-        <section>
-          <h2>1) NET WORTH</h2>
-          <div class="big" id="nw">—</div>
-          <div class="parts" id="parts"></div>
-          <div class="alloc" id="alloc"></div>
-          <div class="legend" id="alloc-legend"></div>
-        </section>
-        <section>
-          <h2>2) SOURCES · AS OF</h2>
-          <div class="kv" id="sources"></div>
-          <div class="note">Credit card dues aren't tracked yet, so this is assets only.</div>
-        </section>
-      </div>
+    <div class="view" id="view-overview" hidden>
+      <section class="card">
+        <div class="card-head"><svg class="ic"><use href="#i-overview"/></svg><h2>Where it sits</h2><span class="meta" id="parts-meta"></span></div>
+        <div class="alloc" id="alloc"></div>
+        <div class="parts" id="parts"></div>
+        <div class="note">Credit card dues aren't tracked yet, so this is assets only.</div>
+      </section>
     </div>
 
     <!-- ===================== BANK ===================== -->
-    <div id="view-bank" hidden>
+    <div class="view" id="view-bank" hidden>
       <div class="toolbar">
-        <button class="key" id="prev" title="previous month (←)">◀ PREV</button>
+        <button class="key" id="prev" title="previous month (←)"><svg class="ic"><use href="#i-left"/></svg>PREV</button>
         <select class="month" id="month" title="pick a month"></select>
-        <button class="key" id="next" title="next month (→)">NEXT ▶</button>
+        <button class="key" id="next" title="next month (→)">NEXT<svg class="ic"><use href="#i-right"/></svg></button>
         <span class="sep"></span>
         <button class="key" id="all" title="every transaction (A)">ALL</button>
         <button class="key" id="latest" title="latest month (L)">LATEST</button>
+        <span class="sep"></span>
+        <button class="key" id="review" title="show only transactions that need a category (R)"><svg class="ic"><use href="#i-review"/></svg>TO REVIEW <span class="count" id="review-count">0</span></button>
+        <span class="catfilter" id="catfilter" hidden title="clear category filter"></span>
         <span class="spacer"></span>
         <input class="filter" id="filter" placeholder="/ filter payee" autocomplete="off">
       </div>
       <div class="empty" id="error" hidden></div>
-      <div id="body">
-        <div class="panels">
-          <section class="panel">
-            <h2 id="flow-title">1) CASH FLOW</h2>
-            <div class="kv" id="flow"></div>
-            <div class="stack" id="stack"></div>
-            <div class="legend"><span><i style="background:var(--green)"></i>IN</span><span><i style="background:var(--red)"></i>OUT</span></div>
-            <div class="note">OUT counts every debit, even transfers and fund buys, until classification lands.</div>
-          </section>
-          <section class="panel">
-            <h2>2) BALANCE TREND</h2>
-            <svg class="trend" id="trend" viewBox="0 0 300 86" preserveAspectRatio="none"></svg>
-            <div class="kv" id="trend-kv" style="margin-top:10px"></div>
+      <div class="view" id="body">
+        <div class="grid-bank">
+          <div class="col">
+            <section class="card">
+              <div class="card-head"><svg class="ic"><use href="#i-activity"/></svg><h2>Where it went</h2><span class="meta" id="flow-meta"></span></div>
+              <div id="split"></div>
+            </section>
+            <section class="card">
+              <div class="card-head"><svg class="ic"><use href="#i-chart"/></svg><h2>Balance</h2><span class="meta" id="trend-meta"></span></div>
+              <div class="trend-wrap" id="trend-wrap">
+                <svg class="trend" id="trend" viewBox="0 0 300 86" preserveAspectRatio="none"></svg>
+                <div class="tx" id="trend-x" hidden></div><div class="tdot" id="trend-dot" hidden></div><div class="tip" id="trend-tip" hidden></div>
+              </div>
+              <div class="inline-stats" id="trend-kv"></div>
+            </section>
+          </div>
+          <section class="card cats-card">
+            <div class="card-head"><svg class="ic"><use href="#i-tag"/></svg><h2>Spending by category</h2><span class="meta">click one to filter the ledger</span></div>
+            <div class="catlist" id="cats"></div>
           </section>
         </div>
-        <section class="ledger">
-          <h2 id="ledger-title">3) LEDGER</h2>
+        <section class="card">
+          <div class="card-head"><svg class="ic"><use href="#i-list"/></svg><h2>Ledger</h2><span class="meta" id="ledger-meta"></span>
+            <span class="spacer"></span><span class="dim"><kbd>J</kbd> <kbd>K</kbd> move · <kbd>C</kbd> categorize</span></div>
           <div class="scroll">
             <table>
               <thead id="ledger-head"><tr>
                 <th class="sort" data-sort="date">DATE<span class="arrow"></span></th>
                 <th class="sort" data-sort="payee">PAYEE<span class="arrow"></span></th>
+                <th class="sort" data-sort="category">CATEGORY<span class="arrow"></span></th>
                 <th class="sort r" data-sort="out">OUT<span class="arrow"></span></th>
                 <th class="sort r" data-sort="in">IN<span class="arrow"></span></th>
                 <th class="sort r" data-sort="balance">BALANCE<span class="arrow"></span></th>
               </tr></thead>
               <tbody id="rows"></tbody>
+              <tfoot id="ledger-foot"></tfoot>
             </table>
           </div>
         </section>
@@ -257,38 +457,45 @@
     </div>
 
     <!-- ===================== INVESTMENTS ===================== -->
-    <div id="view-invest" hidden>
-      <section class="wide">
-        <h2 id="hold-title">1) HOLDINGS</h2>
-        <div class="note" id="hold-empty" hidden></div>
+    <div class="view" id="view-invest" hidden>
+      <section class="card">
+        <div class="card-head"><svg class="ic"><use href="#i-layers"/></svg><h2>Funds</h2><span class="meta" id="hold-meta"></span></div>
+        <div class="alloc" id="hold-alloc"></div>
+        <div class="dim" id="hold-empty" hidden></div>
         <div style="overflow-x:auto"><table id="hold-table">
-          <thead><tr><th>HOLDING</th><th>TYPE</th><th class="r">UNITS</th><th class="r">INVESTED</th><th class="r">VALUE</th><th class="r">GAIN</th><th class="r">PRICE AS OF</th></tr></thead>
+          <thead><tr><th>HOLDING</th><th>TYPE</th><th class="r">UNITS</th><th class="r">INVESTED</th><th class="r">VALUE</th><th class="r">GAIN</th><th class="r">WEIGHT</th><th class="r">PRICE AS OF</th></tr></thead>
           <tbody id="hold-rows"></tbody>
         </table></div>
       </section>
-      <section class="wide">
-        <div class="goldhead">
-          <h2>2) GOLD</h2>
+      <section class="card">
+        <div class="card-head">
+          <svg class="ic"><use href="#i-coin"/></svg><h2>Gold</h2>
           <span class="spacer"></span>
           <span class="ratechip" id="rate-info"></span>
           <span class="seg" id="purity"></span>
-          <button class="key" id="rate-refresh" title="fetch today's IBJA rate">↻ RATE</button>
+          <button class="key" id="rate-refresh" title="fetch today's IBJA rate"><svg class="ic"><use href="#i-sync"/></svg>RATE</button>
+          <button class="key primary" id="gold-open">+ ADD GOLD</button>
         </div>
+        <div class="gold-sum" id="gold-sum"></div>
         <div style="overflow-x:auto"><table>
           <thead><tr><th>BOUGHT</th><th class="r">GRAMS</th><th class="r">PAID</th><th class="r">PAID / g</th><th class="r">VALUE NOW</th><th class="r">GAIN</th><th>NOTE</th><th></th></tr></thead>
           <tbody id="gold-rows"></tbody>
         </table></div>
-        <form class="fields" id="gold-add">
-          <label>DATE BOUGHT<input name="date" type="date" required></label>
-          <label>GRAMS<input name="grams" type="number" step="0.001" min="0.001" placeholder="e.g. 2.5" required></label>
-          <label>AMOUNT PAID ₹<input name="paid" type="number" step="0.01" min="0" placeholder="incl. GST" required></label>
-          <label class="grow">NOTE<input name="note" placeholder="optional, e.g. Groww digital gold" maxlength="80"></label>
-          <button class="key primary">+ ADD GOLD</button>
-        </form>
-        <form class="fields" id="gold-rate" hidden>
+        <form class="fields inline" id="gold-rate" hidden>
           <label>YOUR RATE ₹/g<input name="rate" type="number" step="0.01" min="1" placeholder="today's rate" required></label>
           <button class="key">SET MANUALLY</button>
           <span class="dim">Only needed if IBJA can't be reached.</span>
+        </form>
+        <form class="drawer" id="gold-add" hidden>
+          <div class="drawer-head"><span class="label">New gold purchase</span><span class="spacer"></span>
+            <button type="button" class="x" id="gold-cancel" title="close (Esc)">close ×</button></div>
+          <div class="fields">
+            <label>DATE BOUGHT<input name="date" type="date" required></label>
+            <label>GRAMS<input name="grams" type="number" step="0.001" min="0.001" placeholder="e.g. 2.5" required></label>
+            <label>AMOUNT PAID ₹<input name="paid" type="number" step="0.01" min="0" placeholder="incl. GST" required></label>
+            <label class="grow">NOTE<input name="note" placeholder="optional, e.g. Groww digital gold" maxlength="80"></label>
+            <button class="key primary">SAVE PURCHASE</button>
+          </div>
         </form>
       </section>
     </div>
@@ -296,22 +503,55 @@
     <div class="synclog" id="synclog" hidden><button class="close" id="logclose">×</button><pre id="loglines"></pre></div>
   </main>
 </div>
+
+<div class="overlay" id="palette" hidden role="dialog" aria-label="Command line">
+  <div class="pal">
+    <div class="pal-in"><span class="prompt">&gt;</span><input id="pal-q" autocomplete="off" spellcheck="false" aria-label="command" placeholder="BK, SY, NOV-2026, food, swiggy…"><span class="go">&lt;GO&gt;</span></div>
+    <div class="pal-list" id="pal-list"></div>
+    <div class="pal-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> move</span><span><kbd>Enter</kbd> run</span><span><kbd>Esc</kbd> close</span></div>
+  </div>
+</div>
+
+<div class="overlay" id="help" hidden role="dialog" aria-label="Keyboard shortcuts">
+  <div class="pal">
+    <div class="pal-in"><span class="prompt">?</span><span style="font-weight:700">KEYBOARD</span></div>
+    <div class="keys">
+      <span><kbd>Ctrl K</kbd> <kbd>:</kbd></span><span>command line</span>
+      <span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></span><span>overview · bank · investments</span>
+      <span><kbd>S</kbd></span><span>sync Gmail</span>
+      <span><kbd>←</kbd> <kbd>→</kbd></span><span>previous / next month</span>
+      <span><kbd>L</kbd> <kbd>A</kbd></span><span>latest month · all time</span>
+      <span><kbd>R</kbd></span><span>only transactions to review</span>
+      <span><kbd>/</kbd></span><span>filter by payee</span>
+      <span><kbd>J</kbd> <kbd>K</kbd></span><span>move through the ledger</span>
+      <span><kbd>C</kbd> <kbd>Enter</kbd></span><span>categorize the selected row</span>
+      <span><kbd>Esc</kbd></span><span>close · clear filter</span>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
+<div class="picker" id="picker" hidden></div>
 
 <script>
 const POLL_MS = 3000;
+const DAY = 864e5;
 const $ = id => document.getElementById(id);
 const state = { data: null, month: null, stamp: null, seen: new Set(), port: null, view: "overview", ibjaFailed: false,
-                sort: { key: "date", dir: -1 } };
-// first click on a column sorts the useful way round: newest, A to Z, biggest
-const SORT_DEFAULT = { date: -1, payee: 1, out: -1, in: -1, balance: -1 };
+                sort: { key: "date", dir: -1 }, cats: {}, catFilter: null, picking: null,
+                rows: [], sel: -1, trend: null, pal: { items: [], i: 0 } };
+const SORT_DEFAULT = { date: -1, payee: 1, category: 1, out: -1, in: -1, balance: -1 };
+const icon = (name, cls = "") => `<svg class="ic ${cls}"><use href="#i-${name}"/></svg>`;
+const KIND_NOTE = { income: "money in", spend: "spending", invest: "saved", transfer: "moved, not spent", ignore: "not counted" };
 const VIEWS = ["overview", "bank", "invest"];
+const NOW_PARTS = ["BANK", "LIQUID"];
 const COLORS = { BANK: "#3b82f6", LIQUID: "#8b5cf6", DEBT: "#a78bfa", EQUITY: "#22c55e", STOCKS: "#14b8a6", BONDS: "#64748b", GOLD: "#ffb000", OTHER: "#8a8a8a" };
 const color = k => COLORS[k] || COLORS.OTHER;
 
 // ---------- formatting ----------
 const money = (paise, dec = false) =>
   (paise / 100).toLocaleString("en-IN", { minimumFractionDigits: dec ? 2 : 0, maximumFractionDigits: dec ? 2 : 0 });
+const rupee = (paise, dec = false) => (paise < 0 ? "-" : "") + "₹" + money(Math.abs(paise), dec);
 const units = q => Number(q).toLocaleString("en-IN", { maximumFractionDigits: 3 });
 const monthLabel = ym => ym === "all" ? "ALL TIME"
   : new Date(ym + "-01T00:00:00").toLocaleString("en-GB", { month: "short", year: "numeric" }).toUpperCase().replace(" ", "-");
@@ -320,6 +560,12 @@ const dayLabel = (iso, withYear) => new Date(iso + "T00:00:00")
   .toUpperCase().replaceAll(" ", "-");
 const fmtDate = iso => iso ? new Date(iso + "T00:00:00").toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric" }).toUpperCase().replaceAll(" ", "-") : "—";
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const isoDay = iso => new Date(iso + "T00:00:00");
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+function periodLabel(m) {
+  const ms = state.data ? state.data.months : [];
+  return m.id === "all" && ms.length ? `${monthLabel(ms[0])} → ${monthLabel(ms[ms.length - 1])}` : monthLabel(m.id);
+}
 
 function toast(msg, bad = false) {
   const t = $("toast");
@@ -331,6 +577,33 @@ const postJSON = (url, body) => fetch(url, {
   method: "POST", headers: { "X-Treasury": "1", "Content-Type": "application/json" }, body: JSON.stringify(body),
 }).then(r => r.json());
 
+function heroSide(items) {
+  $("hero-side").innerHTML = items.map(x => `<div class="hs"><span class="label">${x.label}</span>
+    <span class="hs-v ${x.cls || ""}">${x.v}</span>${x.sub ? `<span class="hs-s">${x.sub}</span>` : ""}</div>`).join("");
+}
+// whole portfolio (funds + gold): used for the header and sidebar only
+function investTotals(p) {
+  const all = p.holdings.map(h => ({ cost: h.cost, value: h.value }))
+    .concat(p.gold.lots.length ? [{ cost: p.gold.paid, value: p.gold.value }] : []);
+  const value = all.reduce((s, h) => s + h.value, 0);
+  const complete = all.length && all.every(h => h.cost != null);
+  return { value, cost: complete ? all.reduce((s, h) => s + h.cost, 0) : null, n: all.length };
+}
+// spending = money that went out in spending categories; credits (refunds, money back) never reduce it
+function spendOf(m) {
+  const by = {}, n = {};
+  let total = 0;
+  m.ledger.forEach(r => {
+    const c = r.category && state.cats[r.category];
+    if (!c || c.kind !== "spend" || !r.debit) return;
+    by[r.category] = (by[r.category] || 0) + r.debit;
+    n[r.category] = (n[r.category] || 0) + 1;
+    total += r.debit;
+  });
+  const byCat = Object.keys(by).map(id => ({ id, total: by[id], n: n[id] })).sort((a, b) => b.total - a.total);
+  return { total, byCat };
+}
+
 // =============================== BANK ===============================
 
 async function load(month) {
@@ -340,8 +613,10 @@ async function load(month) {
   $("error").hidden = !data.error;
   $("body").hidden = !!data.error;
   if (data.error) { $("error").textContent = data.error; return; }
+  if (!state.data || !data.month || !state.data.month || state.data.month.id !== data.month.id) state.sel = -1;
   state.data = data;
   state.month = data.month ? data.month.id : null;
+  (data.categories || []).forEach(c => state.cats[c.id] = c);
   render();
 }
 
@@ -352,40 +627,105 @@ function render() {
     (s.skipped ? ` · ${s.skipped} SKIPPED` : "") + `<br>LAST SYNC ${s.last ? s.last.slice(5, 16) : "—"}`;
   renderHeadline();
   renderToolbar();
+  renderNav();
 
   const m = d.month;
   if (!m) return;
-  const all = m.id === "all";
-  const label = all && d.months.length
-    ? `${monthLabel(d.months[0])} → ${monthLabel(d.months[d.months.length - 1])}` : monthLabel(m.id);
-  $("flow-title").textContent = "1) CASH FLOW · " + label;
-
-  const net = m.in - m.out;
-  $("flow").innerHTML = `
-    <span class="dim">IN</span><span class="v in">${money(m.in)}</span>
-    <span class="dim">OUT</span><span class="v out">-${money(m.out)}</span>
-    <span class="strong">NET</span><span class="v strong ${net >= 0 ? "in" : "out"}">${money(net)}</span>
-    <span class="dim">TRANSACTIONS</span><span class="v">${m.count}</span>`;
-  const total = m.in + m.out || 1;
-  $("stack").innerHTML = `<span style="flex:${m.in / total};background:var(--green)"></span><span style="flex:${m.out / total};background:var(--red)"></span>`;
-
-  const b = m.balances;
-  if (b.length) {
-    const lo = Math.min(...b), hi = Math.max(...b), span = hi - lo || 1;
-    const x = k => (b.length === 1 ? 150 : (k / (b.length - 1)) * 300);
-    const y = v => 80 - ((v - lo) / span) * 72;
-    const pts = b.map((v, k) => `${x(k).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
-    $("trend").innerHTML = `
-      <polygon points="0,86 ${pts} 300,86" fill="rgba(59,130,246,.15)"/>
-      <polyline points="${pts}" fill="none" stroke="var(--blue)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
-      <line x1="0" x2="300" y1="${y(lo)}" y2="${y(lo)}" stroke="#262626" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>`;
-    $("trend-kv").innerHTML = `
-      <span class="dim">LOW</span><span class="v out">${money(lo)}</span>
-      <span class="dim">HIGH</span><span class="v in">${money(hi)}</span>
-      <span class="dim">END</span><span class="v">${money(b[b.length - 1])}</span>`;
-  } else { $("trend").innerHTML = ""; $("trend-kv").innerHTML = ""; }
-
+  $("flow-meta").textContent = periodLabel(m);
+  renderSplit(m);
+  renderTrend(m);
   renderLedger();
+}
+
+function renderSplit(m) {
+  const sp = m.split, spend = spendOf(m);
+  const outs = [["spent", spend.total, "var(--red)"], ["invested", sp.invest, "var(--violet)"], ["moved", sp.transfer, "#5a5a5a"]];
+  const outTotal = outs.reduce((s, x) => s + x[1], 0);
+  const scale = Math.max(sp.income, outTotal) || 1;
+  const bar = parts => `<div class="fbar">${parts.filter(x => x[1] > 0).map(([l, v, c]) =>
+    `<span style="width:${v / scale * 100}%;background:${c}" title="${l} ₹${money(v)}"></span>`).join("")}</div>`;
+  const row = (lead, label, v, cls = "", note = "", extra = "") =>
+    `<div class="row ${cls}" ${extra}>${lead}<span>${label}${note ? ` <span class="dim">· ${note}</span>` : ""}</span><span class="v">${v}</span></div>`;
+  const sw = c => `<i class="sw" style="background:${c}"></i>`;
+  const days = m.balances.length || 1;
+  let html = `<div class="flow">
+      <div class="flow-row"><span class="label">IN</span>${bar([["income", sp.income, "var(--green)"]])}<span class="v in">${rupee(sp.income)}</span></div>
+      <div class="flow-row"><span class="label">OUT</span>${bar(outs)}<span class="v">${rupee(outTotal)}</span></div>
+    </div><div class="rows">`
+    + row(sw("var(--red)"), "Spent", `<span class="out">₹${money(spend.total)}</span>`, "", `₹${money(spend.total / days)}/day over ${days}d`)
+    + row(sw("var(--violet)"), "Invested", `<span class="k-invest">₹${money(sp.invest)}</span>`)
+    + row(sw("#5a5a5a"), "Moved", `₹${money(sp.transfer)}`, "", "own transfers, card bills");
+  if (m.review) html += row(icon("review"), `${m.review} unsorted`, `-₹${money(sp.unsorted_out)}${sp.unsorted_in ? ` / +₹${money(sp.unsorted_in)}` : ""}`,
+    "warn", "click to sort them", 'data-review="1"');
+  $("split").innerHTML = html + "</div>";
+
+  const tot = spend.total || 1, max = spend.byCat.length ? spend.byCat[0].total : 1;
+  $("cats").innerHTML = spend.byCat.length ? spend.byCat.map(c => {
+    const cat = state.cats[c.id];
+    return `<div class="row ${state.catFilter === c.id ? "on" : ""}" data-cat="${c.id}">${icon(cat.icon)}
+      <span>${esc(cat.label)}<span class="n">${c.n}</span></span>
+      <span class="v">₹${money(c.total)}</span><span class="p">${Math.round(c.total / tot * 100)}%</span>
+      <div class="track"><div class="fill" style="width:${Math.max(1, c.total / max * 100)}%"></div></div></div>`;
+  }).join("") : `<div class="empty-note">Nothing categorized as spending yet.</div>`;
+}
+
+// one balance per day: work out which day index 0 is, or fall back to day numbers
+function trendDates(m, n) {
+  const ds = m.ledger.map(r => r.date).sort();
+  if (!ds.length) return null;
+  const first = isoDay(ds[0]), last = isoDay(ds[ds.length - 1]);
+  let start = null;
+  if (Math.round((last - first) / DAY) + 1 === n) start = first;
+  else if (m.id !== "all") {
+    const ms = isoDay(m.id + "-01");
+    const inMonth = new Date(ms.getFullYear(), ms.getMonth() + 1, 0).getDate();
+    if (Math.round((last - ms) / DAY) + 1 === n || inMonth === n) start = ms;
+  }
+  return start ? k => new Date(start.getTime() + k * DAY) : null;
+}
+
+function renderTrend(m) {
+  const b = m.balances;
+  hideTrendCursor();
+  if (!b.length) { $("trend").innerHTML = ""; $("trend-kv").innerHTML = ""; $("trend-meta").textContent = ""; state.trend = null; return; }
+  const lo = Math.min(...b), hi = Math.max(...b), span = hi - lo || 1;
+  const x = k => (b.length === 1 ? 150 : (k / (b.length - 1)) * 300);
+  const y = v => 80 - ((v - lo) / span) * 72;
+  const pts = b.map((v, k) => `${x(k).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+  const zero = lo < 0 && hi > 0
+    ? `<line x1="0" x2="300" y1="${y(0)}" y2="${y(0)}" stroke="var(--red)" stroke-opacity=".6" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>` : "";
+  $("trend").innerHTML = `
+    <polygon points="0,86 ${pts} 300,86" fill="rgba(59,130,246,.15)"/>
+    <polyline points="${pts}" fill="none" stroke="var(--blue)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+    <line x1="0" x2="300" y1="${y(lo)}" y2="${y(lo)}" stroke="#262626" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>${zero}`;
+  state.trend = { b, x, y, date: trendDates(m, b.length) };
+  const end = b[b.length - 1];
+  const st = (l, v, cls = "") => `<div><span class="label">${l}</span><span class="num ${cls}">${rupee(v)}</span></div>`;
+  $("trend-kv").innerHTML = st("LOW", lo, lo < 0 ? "out" : "") + st("HIGH", hi, "in") + st("END", end, end < 0 ? "out" : "");
+  $("trend-meta").textContent = `daily, ${b.length} days`;
+}
+function hideTrendCursor() { ["trend-x", "trend-dot", "trend-tip"].forEach(id => $(id).hidden = true); }
+$("trend-wrap").onmousemove = e => {
+  const t = state.trend;
+  if (!t) return;
+  const r = $("trend").getBoundingClientRect(), n = t.b.length;
+  const k = n === 1 ? 0 : Math.round(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * (n - 1));
+  const px = t.x(k) / 300 * r.width, py = t.y(t.b[k]) / 86 * r.height;
+  const tip = $("trend-tip");
+  $("trend-x").style.left = px + "px";
+  Object.assign($("trend-dot").style, { left: px + "px", top: py + "px" });
+  const when = t.date ? t.date(k).toLocaleString("en-GB", { day: "2-digit", month: "short" }).toUpperCase().replace(" ", "-") : `DAY ${k + 1}/${n}`;
+  tip.innerHTML = `<span class="dim">${when}</span> <b class="${t.b[k] < 0 ? "out" : ""}">${rupee(t.b[k], true)}</b>`;
+  ["trend-x", "trend-dot", "trend-tip"].forEach(id => $(id).hidden = false);
+  tip.style.left = Math.max(0, Math.min(px + 10, r.width - tip.offsetWidth)) + "px";
+};
+$("trend-wrap").onmouseleave = hideTrendCursor;
+
+function chip(t) {
+  if (!t.category) return `<button class="chip todo" data-pick="${esc(t.key)}">${icon("review")}categorize</button>`;
+  const c = state.cats[t.category];
+  return `<button class="chip ${t.source === "auto" ? "auto" : ""}" data-pick="${esc(t.key)}" title="${esc(c.label)} · ${KIND_NOTE[c.kind]}${t.source === "auto" ? " · auto" : ""}">
+    <span class="k-${c.kind}">${icon(c.icon)}</span>${esc(c.label)}</button>`;
 }
 
 function renderToolbar() {
@@ -399,46 +739,76 @@ function renderToolbar() {
   $("latest").disabled = !all && i === ms.length - 1;
   $("all").classList.toggle("on", all);
   $("all").disabled = !ms.length;
+  const n = d.month ? d.month.review : 0;
+  $("review-count").textContent = n;
+  $("review-count").hidden = !n;
+  $("review").classList.toggle("on", state.catFilter === "__review");
+  const cf = state.catFilter && state.catFilter !== "__review" ? state.cats[state.catFilter] : null;
+  $("catfilter").hidden = !cf;
+  if (cf) $("catfilter").innerHTML = icon(cf.icon) + esc(cf.label) + icon("close");
 }
 
 function renderLedger() {
-  const m = state.data.month;
+  const m = state.data && state.data.month;
   if (!m) return;
   const all = m.id === "all";
   const f = $("filter").value.trim().toLowerCase();
   const { key, dir } = state.sort;
   const val = {
     date: r => r.date, payee: r => String(r.payee).toLowerCase(),
+    category: r => r.category ? state.cats[r.category].label : "\u0000",
     out: r => r.debit || null, in: r => r.credit || null, balance: r => r.balance,
   }[key];
   const rows = m.ledger
-    .map((r, i) => [r, i])  // i = original (newest-first) order, used to break ties
+    .map((r, i) => [r, i])
     .filter(([r]) => !f || String(r.payee).toLowerCase().includes(f))
+    .filter(([r]) => !state.catFilter || (state.catFilter === "__review" ? !r.category : r.category === state.catFilter))
     .sort(([a, i], [b, j]) => {
       const x = val(a), y = val(b);
-      if (x === null && y !== null) return 1;   // empty OUT/IN cells always go last
+      if (x === null && y !== null) return 1;
       if (y === null && x !== null) return -1;
       if (x < y) return -dir;
       if (x > y) return dir;
       return i - j;
     })
     .map(([r]) => r);
+  state.rows = rows;
+  if (state.sel >= rows.length) state.sel = rows.length - 1;
   document.querySelectorAll("#ledger-head th.sort").forEach(th => {
     const on = th.dataset.sort === key;
     th.classList.toggle("on", on);
     th.querySelector(".arrow").textContent = on ? (dir === 1 ? "▲" : "▼") : "";
   });
-  const out = rows.reduce((s, r) => s + (r.debit || 0), 0);
-  $("ledger-title").textContent = `3) LEDGER · ${rows.length} ROWS` + (f ? ` · OUT ₹${money(out)}` : "");
-  $("rows").innerHTML = rows.map(r => {
-    const key = [r.date, r.debit, r.credit, r.balance].join("|");
-    const fresh = state.seen.size && !state.seen.has(key);
-    return `<tr class="${fresh ? "fresh" : ""}"><td>${dayLabel(r.date, all)}</td><td class="payee" title="${esc(r.payee)}">${esc(r.payee)}</td>
+  const filtered = !!(f || state.catFilter);
+  const out = rows.reduce((s, r) => s + (r.debit || 0), 0), inn = rows.reduce((s, r) => s + (r.credit || 0), 0);
+  $("ledger-meta").textContent = `${rows.length} rows` + (filtered ? ` · out ₹${money(out)}` : "");
+  const grouped = key === "date";
+  let prev = null;
+  $("rows").innerHTML = rows.map((r, idx) => {
+    const k = [r.date, r.debit, r.credit, r.balance].join("|");
+    const fresh = state.seen.size && !state.seen.has(k);
+    const newDay = grouped && idx && r.date !== prev;  // a rule between days; every row still shows its date
+    prev = r.date;
+    const cls = [fresh ? "fresh" : "", newDay ? "newday" : "", idx === state.sel ? "sel" : ""].join(" ");
+    return `<tr class="${cls}" data-i="${idx}"><td class="date">${dayLabel(r.date, all)}</td>
+      <td class="payee" title="${esc(r.payee)}">${esc(r.payee)}</td>
+      <td class="cat">${chip(r)}</td>
       <td class="r out">${r.debit ? "-" + money(r.debit, true) : ""}</td>
       <td class="r in">${r.credit ? money(r.credit, true) : ""}</td>
-      <td class="r">${money(r.balance, true)}</td></tr>`;
-  }).join("");
+      <td class="r bal ${r.balance < 0 ? "out" : ""}">${money(r.balance, true)}</td></tr>`;
+  }).join("") || `<tr><td colspan="6" class="empty-row">No transactions match.${filtered ? ` <button class="link" data-clear="1">Clear filters</button>` : ""}</td></tr>`;
+  $("ledger-foot").innerHTML = rows.length
+    ? `<tr><td colspan="3" class="dim">${filtered ? "FILTERED TOTAL" : "TOTAL"}</td><td class="r out">-${money(out, true)}</td><td class="r in">${money(inn, true)}</td><td></td></tr>` : "";
   m.ledger.forEach(r => state.seen.add([r.date, r.debit, r.credit, r.balance].join("|")));
+}
+
+function moveSel(step) {
+  const n = state.rows.length;
+  if (!n) return;
+  state.sel = Math.max(0, Math.min(n - 1, (state.sel < 0 ? (step > 0 ? -1 : n) : state.sel) + step));
+  document.querySelectorAll("#rows tr.sel").forEach(t => t.classList.remove("sel"));
+  const tr = document.querySelector(`#rows tr[data-i="${state.sel}"]`);
+  if (tr) { tr.classList.add("sel"); tr.scrollIntoView({ block: "nearest" }); }
 }
 
 function go(step) {
@@ -452,58 +822,80 @@ function go(step) {
 async function loadPortfolio() {
   try {
     state.port = await (await fetch("/api/portfolio")).json();
-    state.stamp = state.port.stamp;  // our own gold edits shouldn't trigger "new data"
-    renderOverview(); renderInvest(); renderHeadline();
+    state.stamp = state.port.stamp;
+    renderOverview(); renderInvest(); renderHeadline(); renderNav();
   } catch { /* server stopped: the LIVE badge shows it */ }
 }
 
+function renderNav() {
+  const p = state.port, d = state.data;
+  $("nv-overview").textContent = p ? "₹" + money(p.net_worth) : "";
+  const cash = d && d.accounts.length ? d.accounts.reduce((s, a) => s + (a.balance || 0), 0) : null;
+  const n = d && d.month ? d.month.review : 0;
+  $("nv-bank").innerHTML = (cash != null ? "₹" + money(cash) : "") + (n ? ` <span class="count" title="to review">${n}</span>` : "");
+  $("nv-invest").textContent = p ? "₹" + money(investTotals(p).value) : "";
+}
+
 function renderHeadline() {
-  const p = state.port;
+  const p = state.port, d = state.data;
   if (state.view === "bank") {
-    $("hlabel").textContent = "CASH";
-    const d = state.data;
+    $("hlabel").textContent = "CASH IN BANK";
     if (d && d.accounts.length) {
-      $("accounts").textContent = "> " + d.accounts.map(a => `${a.bank} ••${a.last4}`).join("  ");
+      $("accounts").textContent = d.accounts.map(a => `${a.bank} ••${a.last4}`).join(", ");
       $("cash").textContent = "₹" + money(d.accounts.reduce((s, a) => s + (a.balance || 0), 0), true);
-      $("asof").textContent = "as of " + fmtDate(d.accounts.map(a => a.as_of).sort()[0]);
+      $("asof").textContent = " · as of " + fmtDate(d.accounts.map(a => a.as_of).sort()[0]);
     } else {
-      $("accounts").textContent = "> no bank statements yet";
+      $("accounts").textContent = "no bank statements yet";
       $("cash").textContent = "—"; $("asof").textContent = "";
     }
+    const m = d && d.month;
+    if (m) {
+      const inc = m.split.income, spent = spendOf(m).total;
+      heroSide([
+        { label: "INCOME", v: rupee(inc), cls: "in", sub: periodLabel(m) },
+        { label: "SPENT", v: rupee(spent), cls: "out", sub: inc ? `${Math.round(spent / inc * 100)}% of income` : "no income yet" },
+      ]);
+    } else heroSide([]);
     return;
   }
   if (!p) return;
   if (state.view === "overview") {
     $("hlabel").textContent = "NET WORTH";
-    $("accounts").textContent = "> everything you own";
+    $("accounts").textContent = "bank + funds + gold, assets only";
     $("cash").textContent = "₹" + money(p.net_worth);
     $("asof").textContent = "";
+    heroSide([]);
   } else {
-    const total = p.holdings.reduce((s, h) => s + h.value, 0) + (p.gold.lots.length ? p.gold.value : 0);
+    const T = investTotals(p);
     $("hlabel").textContent = "INVESTMENTS";
-    $("accounts").textContent = p.cas ? `> ${p.cas.source} CAS` : "> no CAS yet";
-    $("cash").textContent = "₹" + money(total);
-    $("asof").textContent = p.cas ? "holdings as of " + fmtDate(p.cas.as_of) : "";
+    $("accounts").textContent = p.cas ? `funds from your ${p.cas.source} statement, plus gold` : "no CAS yet";
+    $("cash").textContent = "₹" + money(T.value);
+    $("asof").textContent = p.cas ? " · units as of " + fmtDate(p.cas.as_of) : "";
+    const items = [];
+    if (T.cost != null) {
+      items.push({ label: "INVESTED", v: "₹" + money(T.cost), sub: "what you paid" });
+      const g = T.value - T.cost;
+      items.push({ label: "GAIN", v: rupee(g), cls: g >= 0 ? "in" : "out", sub: `${g >= 0 ? "+" : ""}${(T.cost ? g / T.cost * 100 : 0).toFixed(1)}%` });
+    }
+    heroSide(items);
   }
 }
 
 function renderOverview() {
   const p = state.port;
-  $("nw").textContent = "₹" + money(p.net_worth);
+  if (!p) return;
   const total = p.net_worth || 1;
   const parts = p.parts.filter(x => x.value);
-  $("parts").innerHTML = parts.map(x => `<div class="row"><span><i style="display:inline-block;width:8px;height:8px;margin-right:8px;background:${color(x.label)}"></i>${x.label}</span>
-    <span class="v">₹${money(x.value)}</span><span class="p">${Math.round(x.value / total * 100)}%</span></div>`).join("")
-    || `<span class="dim">nothing yet: sync your bank and CAS, or add gold</span>`;
-  $("alloc").innerHTML = parts.map(x => `<span style="flex:${x.value};background:${color(x.label)}" title="${x.label}"></span>`).join("");
-  $("alloc-legend").innerHTML = parts.map(x => `<span><i style="background:${color(x.label)}"></i>${x.label}</span>`).join("");
-  const rows = p.cash.map(c => [`BANK ${c.label}`, fmtDate(c.as_of)]);
-  rows.push(["MUTUAL FUNDS / DEMAT", p.cas ? `${p.cas.source} · ${fmtDate(p.cas.as_of)}` : "no CAS yet"]);
-  const live = p.holdings.filter(h => h.live).map(h => h.price_date).sort().pop();
-  if (live) rows.push(["FUND PRICES (AMFI)", fmtDate(live)]);
-  const r = p.gold.rate;
-  rows.push(["GOLD RATE", r ? `${r.source === "IBJA" ? "IBJA" : "manual"} · ${fmtDate(r.as_of)}` : "not set: valued at what you paid"]);
-  $("sources").innerHTML = rows.map(([k, v]) => `<span class="dim">${esc(k)}</span><span class="v">${esc(v)}</span>`).join("");
+  $("parts-meta").textContent = parts.length ? `${parts.length} places` : "";
+  const groups = [["AVAILABLE NOW", parts.filter(x => NOW_PARTS.includes(x.label))], ["LONG TERM", parts.filter(x => !NOW_PARTS.includes(x.label))]]
+    .filter(g => g[1].length);
+  $("parts").innerHTML = groups.map(([g, xs]) => {
+    const s = xs.reduce((a, x) => a + x.value, 0);
+    return `<div class="grp"><span class="label">${g}</span><span class="v">₹${money(s)}</span><span class="p">${Math.round(s / total * 100)}%</span></div>`
+      + xs.map(x => `<div class="row"><i style="background:${color(x.label)}"></i><span>${x.label}</span>
+        <span class="v">₹${money(x.value)}</span><span></span></div>`).join("");
+  }).join("") || `<span class="dim">Nothing yet. Sync your bank and CAS, or add gold.</span>`;
+  $("alloc").innerHTML = parts.map(x => `<span style="flex:${x.value};background:${color(x.label)}" title="${x.label} ${Math.round(x.value / total * 100)}%"></span>`).join("");
 }
 
 function gainCell(cost, value) {
@@ -511,41 +903,47 @@ function gainCell(cost, value) {
   const g = value - cost, pct = cost ? (g / cost * 100).toFixed(1) : "0.0";
   return `<td class="r ${g >= 0 ? "in" : "out"}">${g >= 0 ? "+" : ""}${money(g)} <span class="dim">${g >= 0 ? "+" : ""}${pct}%</span></td>`;
 }
+const weightCell = (v, total, c) => `<td class="r"><span class="wbar"><i style="width:${v / total * 100}%;background:${c}"></i></span><span class="dim">${Math.round(v / total * 100)}%</span></td>`;
 
 function renderInvest() {
-  const p = state.port, gold = p.gold;
-  const rows = p.holdings.map(h => `<tr><td class="name" title="${esc(h.name)}">${esc(h.name)}</td>
+  const p = state.port, gold = p.gold, funds = p.holdings;
+  const fv = funds.reduce((s, h) => s + h.value, 0), fvd = fv || 1;
+  const rows = funds.map(h => `<tr><td class="name" title="${esc(h.name)}">${esc(h.name)}</td>
     <td><span class="tag" style="color:${color(h.category)};border-color:${color(h.category)}">${h.category}</span></td>
     <td class="r">${units(h.quantity)}</td><td class="r">${h.cost == null ? "—" : money(h.cost)}</td>
-    <td class="r">${money(h.value)}</td>${gainCell(h.cost, h.value)}
-    <td class="r ${h.live ? "" : "dim"}">${fmtDate(h.price_date)}${h.live ? "" : " (CAS)"}</td></tr>`);
-  if (gold.lots.length) rows.push(`<tr><td class="name">Gold</td>
-    <td><span class="tag" style="color:${color("GOLD")};border-color:${color("GOLD")}">GOLD</span></td>
-    <td class="r">${units(gold.grams)} g</td><td class="r">${money(gold.paid)}</td><td class="r">${money(gold.value)}</td>
-    ${gold.rate ? gainCell(gold.paid, gold.value) : `<td class="r dim">set a rate</td>`}
-    <td class="r ${gold.rate ? "" : "dim"}">${gold.rate ? fmtDate(gold.rate.as_of) : "—"}</td></tr>`);
-  const all = p.holdings.concat(gold.lots.length ? [{ cost: gold.paid, value: gold.value }] : []);
-  if (all.length) {
-    const v = all.reduce((s, h) => s + h.value, 0);
-    const known = all.filter(h => h.cost != null);
+    <td class="r">${money(h.value)}</td>${gainCell(h.cost, h.value)}${weightCell(h.value, fvd, color(h.category))}
+    <td class="r dim">${fmtDate(h.price_date)}${h.live ? "" : " (CAS)"}</td></tr>`);
+  if (funds.length) {
+    const known = funds.filter(h => h.cost != null), cost = known.reduce((s, h) => s + h.cost, 0);
     rows.push(`<tr class="total"><td>TOTAL</td><td></td><td></td>
-      <td class="r">${known.length ? money(known.reduce((s, h) => s + h.cost, 0)) : "—"}</td><td class="r">${money(v)}</td>
-      ${known.length === all.length ? gainCell(all.reduce((s, h) => s + h.cost, 0), v) : `<td></td>`}<td></td></tr>`);
+      <td class="r">${known.length ? money(cost) : "—"}</td><td class="r">${money(fv)}</td>
+      ${known.length === funds.length ? gainCell(cost, fv) : `<td></td>`}<td></td><td></td></tr>`);
   }
   $("hold-rows").innerHTML = rows.join("");
-  $("hold-table").hidden = !rows.length;
-  $("hold-empty").hidden = !!rows.length;
-  $("hold-empty").textContent = "No holdings yet. Once a CAS is in your Gmail, press SYNC. You can also add gold below.";
-  $("hold-title").textContent = `1) HOLDINGS · ${p.holdings.length + (gold.lots.length ? 1 : 0)}`;
+  $("hold-table").hidden = !funds.length;
+  $("hold-alloc").hidden = !funds.length;
+  $("hold-alloc").innerHTML = funds.map(h => `<span style="flex:${h.value};background:${color(h.category)}" title="${esc(h.name)} ${Math.round(h.value / fvd * 100)}%"></span>`).join("");
+  $("hold-empty").hidden = !!funds.length;
+  $("hold-empty").textContent = "No funds yet. Once a CAS is in your Gmail, press SYNC.";
+  $("hold-meta").textContent = funds.length ? plural(funds.length, "fund") : "";
 
   $("gold-rows").innerHTML = gold.lots.map(g => `<tr><td>${fmtDate(g.bought_on)}</td><td class="r">${units(g.grams)}</td>
     <td class="r">${money(g.paid, true)}</td><td class="r dim">${money(g.paid / Number(g.grams))}</td>
     <td class="r">${gold.rate ? money(g.value) : "—"}</td>${gold.rate ? gainCell(g.paid, g.value) : `<td class="r dim">—</td>`}
     <td class="dim">${esc(g.note)}</td>
     <td class="r"><button class="x" data-del="${g.id}" title="delete">×</button></td></tr>`).join("")
-    || `<tr><td colspan="8" class="dim">no gold added yet. Add a purchase below.</td></tr>`;
+    || `<tr><td colspan="8" class="dim">No gold added yet. Press + ADD GOLD to record a purchase.</td></tr>`;
 
   const r = gold.rate, stale = r && r.purity !== gold.purity;
+  if (gold.lots.length) {
+    const avg = gold.paid / Number(gold.grams);
+    let s = `<b>${units(gold.grams)} g</b> held · avg cost <b>₹${money(avg, true)}</b>/g`;
+    if (r && r.per_gram) {
+      const be = (avg / r.per_gram - 1) * 100;
+      s += be > 0 ? ` · rate needs to rise <b class="out">${be.toFixed(1)}%</b> to break even` : ` · <b class="in">${(-be).toFixed(1)}%</b> above your cost`;
+    }
+    $("gold-sum").innerHTML = s;
+  } else $("gold-sum").innerHTML = "";
   $("rate-info").innerHTML = !r ? "no rate yet"
     : r.source === "IBJA"
       ? `IBJA ${gold.purities[r.purity]} <b>₹${money(r.per_gram, true)}/g</b> · ${fmtDate(r.as_of)} ${r.session}`
@@ -559,10 +957,20 @@ function renderInvest() {
 
 async function goldAction(action, body, done) {
   const r = await postJSON("/api/gold/" + action, body);
-  if (r.status !== "ok") return toast("NOT SAVED · " + ((r.log || [""])[0]).toUpperCase(), true);
+  if (r.status !== "ok") { toast("NOT SAVED · " + ((r.log || [""])[0]).toUpperCase(), true); return false; }
   state.ibjaFailed = !!r.warning;
   toast(r.warning ? r.warning.toUpperCase() : done, !!r.warning);
   await loadPortfolio();
+  return true;
+}
+function openGoldForm() {
+  $("gold-add").hidden = false;
+  $("gold-open").hidden = true;
+  $("gold-add").elements.grams.focus();
+}
+function closeGoldForm() {
+  $("gold-add").hidden = true;
+  $("gold-open").hidden = false;
 }
 
 // ============================== VIEWS ==============================
@@ -581,7 +989,7 @@ function setView(v) {
 async function sync() {
   const btn = $("sync");
   if (btn.disabled) return;
-  btn.disabled = true; btn.classList.add("busy"); btn.firstChild.textContent = "SYNCING… ";
+  btn.disabled = true; btn.classList.add("busy"); $("sync-label").textContent = "SYNCING…";
   try {
     const r = await post("/api/sync");
     if (r.status === "login_needed") {
@@ -604,13 +1012,13 @@ async function sync() {
   } catch (e) {
     toast("SYNC FAILED · IS web.py RUNNING?", true);
   } finally {
-    btn.disabled = false; btn.classList.remove("busy"); btn.firstChild.textContent = "SYNC GMAIL ";
+    btn.disabled = false; btn.classList.remove("busy"); $("sync-label").textContent = "SYNC GMAIL";
   }
 }
 
 async function login() {
   const r = await post("/api/login");
-  if (r.url) location.href = r.url;            // Google, then back to this page
+  if (r.url) location.href = r.url;
   else toast("LOGIN FAILED · " + (r.log || [""])[0], true);
 }
 
@@ -622,11 +1030,81 @@ async function poll() {
       const hadData = !!state.data;
       await load(state.month);
       await loadPortfolio();
-      if (!hadData && !state.data) return;  // still no database: no toast
+      if (!hadData && !state.data) return;
       toast("NEW DATA LOADED");
     }
-  } catch { $("live").classList.add("stale"); }  // server stopped
+  } catch { $("live").classList.add("stale"); }
 }
+
+// ============================ COMMAND LINE ============================
+
+function setLedgerFilter(q) { setView("bank"); $("filter").value = q; state.sel = -1; renderLedger(); }
+function commands(q) {
+  const d = state.data, list = [];
+  const C = (code, label, group, run, hint = "") => list.push({ code, label, group, run, hint });
+  C("OV", "Overview", "GO TO", () => setView("overview"), "1");
+  C("BK", "Bank", "GO TO", () => setView("bank"), "2");
+  C("IN", "Investments", "GO TO", () => setView("invest"), "3");
+  C("SY", "Sync Gmail", "ACTION", sync, "S");
+  C("RV", "Show transactions to review", "ACTION", () => { setView("bank"); setCatFilter("__review", true); }, "R");
+  C("GA", "Add a gold purchase", "ACTION", () => { setView("invest"); openGoldForm(); });
+  C("GR", "Refresh gold rate from IBJA", "ACTION", () => goldAction("refresh", {}, "GOLD RATE UPDATED"));
+  C("LT", "Latest month", "PERIOD", () => { setView("bank"); load(null); }, "L");
+  C("ALL", "All time", "PERIOD", () => { setView("bank"); load("all"); }, "A");
+  if (d) d.months.slice().reverse().forEach(mm => C(monthLabel(mm), "Open this month", "PERIOD", () => { setView("bank"); load(mm); }));
+  Object.values(state.cats).filter(c => c.kind === "spend")
+    .forEach(c => C("CAT", c.label, "CATEGORY", () => { setView("bank"); setCatFilter(c.id, true); }));
+  C("?", "Keyboard shortcuts", "HELP", openHelp, "?");
+  q = q.trim();
+  if (!q) return list;
+  const Q = q.toUpperCase();
+  const score = it => {
+    const code = it.code.toUpperCase(), lab = it.label.toUpperCase();
+    if (code === Q) return 100;
+    if (code.startsWith(Q)) return 80;
+    if (lab.startsWith(Q)) return 60;
+    if (lab.includes(Q) || code.includes(Q)) return 40;
+    return 0;
+  };
+  const hits = list.map(it => [it, score(it)]).filter(x => x[1]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+  if (d && d.month) [...new Set(d.month.ledger.map(r => String(r.payee)))]
+    .filter(pn => pn.toUpperCase().includes(Q)).slice(0, 5)
+    .forEach(pn => hits.push({ code: "PY", label: pn, group: "PAYEE", run: () => setLedgerFilter(pn) }));
+  hits.push({ code: "/", label: `Filter the ledger by “${q}”`, group: "SEARCH", run: () => setLedgerFilter(q) });
+  return hits;
+}
+function openPalette() { $("palette").hidden = false; $("pal-q").value = ""; palRender(); $("pal-q").focus(); }
+function closePalette() { $("palette").hidden = true; }
+function palRender() {
+  const items = commands($("pal-q").value).slice(0, 40);
+  state.pal = { items, i: 0 };
+  $("pal-list").innerHTML = items.map((it, idx) => `<button class="pal-it${idx === 0 ? " on" : ""}" data-i="${idx}">
+    <span class="code">${esc(it.code)}</span><span class="lab">${esc(it.label)}</span><span class="grp">${it.group}</span>
+    ${it.hint ? `<kbd>${it.hint}</kbd>` : "<span></span>"}</button>`).join("") || `<div class="pal-empty">No matches.</div>`;
+}
+function palMove(step) {
+  const n = state.pal.items.length;
+  if (!n) return;
+  state.pal.i = (state.pal.i + step + n) % n;
+  document.querySelectorAll(".pal-it").forEach((b, i) => b.classList.toggle("on", i === state.pal.i));
+  const on = document.querySelector(".pal-it.on");
+  if (on) on.scrollIntoView({ block: "nearest" });
+}
+function palRun(i) { const it = state.pal.items[i]; closePalette(); if (it) it.run(); }
+$("pal-q").oninput = palRender;
+$("pal-q").onkeydown = e => {
+  if (e.key === "ArrowDown") { e.preventDefault(); palMove(1); }
+  else if (e.key === "ArrowUp") { e.preventDefault(); palMove(-1); }
+  else if (e.key === "Enter") { e.preventDefault(); palRun(state.pal.i); }
+  else if (e.key === "Escape") { e.preventDefault(); closePalette(); }
+};
+$("pal-list").onclick = e => { const b = e.target.closest("[data-i]"); if (b) palRun(Number(b.dataset.i)); };
+$("palette").onclick = e => { if (e.target === $("palette")) closePalette(); };
+function openHelp() { $("help").hidden = false; }
+function closeHelp() { $("help").hidden = true; }
+$("help").onclick = e => { if (e.target === $("help")) closeHelp(); };
+$("cmd-open").onclick = openPalette;
+$("help-open").onclick = openHelp;
 
 // ============================ WIRING ============================
 
@@ -639,22 +1117,104 @@ $("next").onclick = () => go(1);
 $("latest").onclick = () => load(null);
 $("all").onclick = () => load(state.month === "all" ? null : "all");
 $("month").onchange = e => load(e.target.value);
-$("filter").oninput = renderLedger;
+$("filter").oninput = () => { state.sel = -1; renderLedger(); };
+function setCatFilter(f, force) {
+  state.catFilter = force ? f : (state.catFilter === f ? null : f);
+  state.sel = -1;
+  if (state.data) render();
+}
+$("review").onclick = () => setCatFilter("__review");
+$("catfilter").onclick = () => setCatFilter(null);
+$("split").onclick = e => { if (e.target.closest("[data-review]")) setCatFilter("__review"); };
+$("cats").onclick = e => { const r = e.target.closest("[data-cat]"); if (r) setCatFilter(r.dataset.cat); };
+
+// ---------- category picker ----------
+function openPicker(btn) {
+  const t = state.data.month.ledger.find(r => r.key === btn.dataset.pick);
+  if (!t) return;
+  state.picking = t;
+  const all = Object.values(state.cats);
+  const grid = list => `<div class="grid">${list.map(c => `<button data-cat="${c.id}" data-label="${esc(c.label.toLowerCase())}" class="${t.category === c.id ? "on" : ""}">
+    <span class="k-${c.kind}">${icon(c.icon)}</span>${esc(c.label)}</button>`).join("")}</div>`;
+  const amount = t.debit ? `<span class="out">-₹${money(t.debit, true)}</span>` : `<span class="in">+₹${money(t.credit, true)}</span>`;
+  const p = $("picker");
+  p.innerHTML = `<div class="who" title="${esc(t.payee)}">${esc(t.payee)}</div>
+    <div class="dim">${fmtDate(t.date)} · ${amount}${t.source === "auto" ? " · auto-sorted" : ""}</div>
+    <input class="pick-q" id="pick-q" placeholder="type to find, Enter to pick" autocomplete="off">
+    <h4>SPENDING</h4>${grid(all.filter(c => c.kind === "spend"))}
+    <h4>NOT SPENDING</h4>${grid(all.filter(c => c.kind !== "spend"))}
+    <label><input type="checkbox" id="pick-all" checked> every transaction from this payee</label>
+    <div class="foot"><span class="dim">Esc to close</span>${t.source === "you" ? `<button class="link" id="pick-clear">clear my choice</button>` : ""}</div>`;
+  p.hidden = false;
+  const r = btn.getBoundingClientRect();
+  const left = Math.min(r.left + scrollX, scrollX + innerWidth - p.offsetWidth - 12);
+  const below = r.bottom + p.offsetHeight + 8 < innerHeight;
+  p.style.left = Math.max(8, left) + "px";
+  p.style.top = (below ? r.bottom + 6 : r.top - p.offsetHeight - 6) + scrollY + "px";
+  const q = $("pick-q");
+  q.oninput = () => {
+    const s = q.value.trim().toLowerCase();
+    p.querySelectorAll(".grid button").forEach(b => b.hidden = !!s && !b.dataset.label.includes(s));
+  };
+  q.onkeydown = e => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const first = [...p.querySelectorAll(".grid button")].find(b => !b.hidden);
+    if (first) saveCategory(first.dataset.cat);
+  };
+  q.focus();
+}
+function closePicker() { $("picker").hidden = true; state.picking = null; }
+async function saveCategory(category) {
+  const t = state.picking;
+  const everyOne = $("pick-all").checked;
+  closePicker();
+  const r = await postJSON("/api/category", { key: t.key, payee: t.payee, category, all: everyOne });
+  if (r.status !== "ok") return toast("NOT SAVED · " + ((r.log || [""])[0]).toUpperCase(), true);
+  toast(category ? `${state.cats[category].label.toUpperCase()}${everyOne ? " · ALL FROM " + String(t.payee).toUpperCase() : ""}` : "CLEARED");
+  await load(state.month);
+}
+$("rows").onclick = e => {
+  if (e.target.closest("[data-clear]")) { $("filter").value = ""; setCatFilter(null, true); return; }
+  const b = e.target.closest("[data-pick]");
+  const tr = e.target.closest("tr[data-i]");
+  if (tr) {
+    state.sel = Number(tr.dataset.i);
+    document.querySelectorAll("#rows tr.sel").forEach(t => t.classList.remove("sel"));
+    tr.classList.add("sel");
+  }
+  if (b) { e.stopPropagation(); openPicker(b); }
+};
+$("picker").onclick = e => {
+  e.stopPropagation();
+  const b = e.target.closest("[data-cat]");
+  if (b) saveCategory(b.dataset.cat);
+  if (e.target.id === "pick-clear") saveCategory("");
+};
+document.addEventListener("click", () => { if (state.picking) closePicker(); });
+
 $("ledger-head").onclick = e => {
   const th = e.target.closest("th.sort");
   if (!th) return;
   const k = th.dataset.sort;
   state.sort = state.sort.key === k ? { key: k, dir: -state.sort.dir } : { key: k, dir: SORT_DEFAULT[k] };
+  state.sel = -1;
   renderLedger();
 };
 
+$("gold-open").onclick = openGoldForm;
+$("gold-cancel").onclick = closeGoldForm;
+$("gold-add").onkeydown = e => { if (e.key === "Escape") closeGoldForm(); };
 $("gold-add").onsubmit = e => {
   e.preventDefault();
-  goldAction("add", Object.fromEntries(new FormData(e.target)), "GOLD ADDED").then(() => { e.target.reset(); renderInvest(); });
+  goldAction("add", Object.fromEntries(new FormData(e.target)), "GOLD ADDED").then(ok => {
+    if (!ok) return;
+    e.target.reset(); closeGoldForm(); renderInvest();
+  });
 };
 $("gold-rate").onsubmit = e => {
   e.preventDefault();
-  goldAction("rate", Object.fromEntries(new FormData(e.target)), "GOLD RATE SET").then(() => e.target.reset());
+  goldAction("rate", Object.fromEntries(new FormData(e.target)), "GOLD RATE SET").then(ok => { if (ok) e.target.reset(); });
 };
 $("rate-refresh").onclick = () => goldAction("refresh", {}, "GOLD RATE UPDATED");
 $("purity").onclick = e => {
@@ -665,7 +1225,6 @@ $("gold-rows").onclick = e => {
   const id = e.target.dataset && e.target.dataset.del;
   if (id && confirmDelete(e.target)) goldAction("delete", { id: Number(id) }, "DELETED");
 };
-// two-click delete instead of a browser confirm() popup
 function confirmDelete(btn) {
   if (btn.dataset.armed) return true;
   btn.dataset.armed = "1"; btn.textContent = "delete?"; btn.style.color = "var(--red)";
@@ -674,8 +1233,22 @@ function confirmDelete(btn) {
 }
 
 document.addEventListener("keydown", e => {
-  if (e.target === $("filter")) { if (e.key === "Escape") { $("filter").value = ""; renderLedger(); $("filter").blur(); } return; }
-  if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+    e.preventDefault();
+    $("palette").hidden ? openPalette() : closePalette();
+    return;
+  }
+  if (!$("palette").hidden) return;
+  if (!$("help").hidden) { if (e.key === "Escape" || e.key === "?") closeHelp(); return; }
+  if (e.key === "Escape" && state.picking) { closePicker(); return; }
+  if (e.target === $("filter")) {
+    if (e.key === "Escape") { $("filter").value = ""; state.sel = -1; renderLedger(); $("filter").blur(); }
+    return;
+  }
+  if (["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === ":") { e.preventDefault(); openPalette(); return; }
+  if (e.key === "?") { openHelp(); return; }
   if (e.key === "1" || e.key === "2" || e.key === "3") setView(VIEWS[Number(e.key) - 1]);
   if (e.key === "s" || e.key === "S") sync();
   if (state.view !== "bank") return;
@@ -684,9 +1257,15 @@ document.addEventListener("keydown", e => {
   if (e.key === "l" || e.key === "L") load(null);
   if (e.key === "a" || e.key === "A") load(state.month === "all" ? null : "all");
   if (e.key === "/") { e.preventDefault(); $("filter").focus(); }
+  if (e.key === "r" || e.key === "R") setCatFilter("__review");
+  if (e.key === "j" || e.key === "J") moveSel(1);
+  if (e.key === "k" || e.key === "K") moveSel(-1);
+  if ((e.key === "c" || e.key === "C" || (e.key === "Enter" && e.target === document.body)) && state.sel >= 0) {
+    const b = document.querySelector(`#rows tr[data-i="${state.sel}"] [data-pick]`);
+    if (b) { e.preventDefault(); openPicker(b); }
+  }
 });
 addEventListener("hashchange", () => setView(location.hash.slice(1)));
-// tell the server the window is closing (in app mode it then stops by itself)
 addEventListener("pagehide", () => navigator.sendBeacon("/api/bye"));
 
 const params = new URLSearchParams(location.search);
@@ -694,6 +1273,7 @@ const startView = location.hash.slice(1) || "overview";
 history.replaceState(null, "", "/");
 setView(startView);
 Promise.all([load(null), loadPortfolio()]).then(() => {
+  renderOverview(); renderHeadline(); renderNav();
   setInterval(poll, POLL_MS);
   if (params.get("login") === "ok") { toast("LOGGED IN · SYNCING"); sync(); }
   if (params.get("login") === "failed") toast("LOGIN FAILED · " + (params.get("why") || ""), true);

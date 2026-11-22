@@ -95,11 +95,19 @@ def ledger(conn, month):
     """Every transaction in the month (or all), newest first."""
     where, args = _scope(month)
     return conn.execute(
-        f"""SELECT txn_date, COALESCE(counterparty, description), debit, credit, balance
+        f"""SELECT txn_date, COALESCE(counterparty, description), debit, credit, balance,
+                   account_last4, ref_no, description
             FROM transactions WHERE {where}
             ORDER BY txn_date DESC, id DESC""",
         args,
     ).fetchall()
+
+
+def refunded_refs(conn):
+    """UPI refs that have both a debit and a credit: the credit is money coming back."""
+    return frozenset(r[0] for r in conn.execute(
+        """SELECT ref_no FROM transactions WHERE ref_no IS NOT NULL
+           GROUP BY ref_no HAVING SUM(debit > 0) > 0 AND SUM(credit > 0) > 0"""))
 
 
 def sync_status(conn):

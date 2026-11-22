@@ -21,6 +21,7 @@ from urllib.parse import parse_qs, urlparse
 
 from dotenv import load_dotenv
 
+import categories as cats
 import investments as inv
 import queries as q
 
@@ -44,7 +45,7 @@ def db_path():
 def db_stamp():
     """Changes whenever the database file changes. The page polls this."""
     p = db_path()
-    files = [p, p.with_name(p.name + "-wal"), inv.ASSETS_FILE]
+    files = [p, p.with_name(p.name + "-wal"), inv.ASSETS_FILE, cats.CATEGORIES_FILE]
     return "-".join(str(f.stat().st_mtime_ns) if f.exists() else "0" for f in files)
 
 
@@ -70,19 +71,55 @@ def summary(month=None):
         scope = None if month == "all" else month  # None = every transaction
         primary = max(accounts, key=lambda a: a[2] or 0)[1] if accounts else None
         money_in, money_out, count = q.flow(conn, scope)
+        ledger = categorized_ledger(q.ledger(conn, scope), q.refunded_refs(conn))
         out["month"] = {
             "id": month,
             "in": money_in,
             "out": money_out,
             "count": count,
             "balances": q.daily_balances(conn, scope, primary) if primary else [],
-            "top": [{"name": n, "total": t, "times": c} for n, t, c in q.top_outflows(conn, scope, 8)],
-            "ledger": [
-                {"date": d, "payee": p, "debit": dr, "credit": cr, "balance": b}
-                for d, p, dr, cr, b in q.ledger(conn, scope)
-            ],
+            "ledger": ledger,
+            **cash_split(ledger),
         }
+        out["categories"] = cats.catalogue()
         return out
+
+
+def categorized_ledger(rows, refunded):
+    user = cats.load_user()
+    out = []
+    for d, payee, dr, cr, bal, acct, ref, desc in rows:
+        t = {"date": d, "payee": payee, "debit": dr, "credit": cr, "balance": bal,
+             "account": acct, "ref": ref, "description": desc}
+        cat, source = cats.classify(t, user, refunded)
+        out.append({"date": d, "payee": payee, "debit": dr, "credit": cr, "balance": bal,
+                    "key": cats.txn_key(t), "category": cat, "source": source})
+    return out
+
+
+def cash_split(ledger):
+    """Real money flows, by kind: what you earned, spent, saved and just moved."""
+    kinds = {"income": 0, "spend": 0, "invest": 0, "transfer": 0, "ignore": 0}
+    unsorted_out = unsorted_in = review = 0
+    by_cat = {}
+    for t in ledger:
+        if t["category"] is None:
+            review += 1
+            unsorted_out += t["debit"]
+            unsorted_in += t["credit"]
+            continue
+        kind = cats.CATEGORIES[t["category"]][1]
+        if kind == "income":
+            kinds["income"] += t["credit"] - t["debit"]
+        else:
+            kinds[kind] += t["debit"] - t["credit"]
+        if kind == "spend":
+            by_cat[t["category"]] = by_cat.get(t["category"], 0) + t["debit"] - t["credit"]
+    return {
+        "split": dict(kinds, unsorted_out=unsorted_out, unsorted_in=unsorted_in),
+        "by_cat": [{"id": k, "total": v} for k, v in sorted(by_cat.items(), key=lambda kv: -kv[1])],
+        "review": review,
+    }
 
 
 # ---------- portfolio: overview + investments ----------
@@ -120,9 +157,9 @@ def portfolio():
     assets = inv.load_assets()
     lots = assets.get("gold_lots", [])
     rate = assets.get("gold_rate")
-    grams = sum(Decimal(g["grams"]) for g in lots)
+    grams = sum((Decimal(l["grams"]) for l in lots), Decimal(0))
     gold_paid = sum(g["paid"] for g in lots)
-    gold_value = int((grams * rate["per_gram"]).quantize(Decimal(1))) if rate else gold_paid
+    gold_value = int((Decimal(grams) * rate["per_gram"]).quantize(Decimal(1))) if rate else gold_paid
     per_lot = []
     for g in lots:
         v = int((Decimal(g["grams"]) * rate["per_gram"]).quantize(Decimal(1))) if rate else g["paid"]
@@ -284,6 +321,12 @@ class Handler(BaseHTTPRequestHandler):
                 body = json.loads(self.rfile.read(min(length, 10_000)) or b"{}")
                 warning = gold_action(path.rsplit("/", 1)[1], body)
                 self.send_json({"status": "ok", "warning": warning})
+            elif path == "/api/category":
+                length = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(min(length, 10_000)) or b"{}")
+                cats.set_category(body.get("category", ""), key=body.get("key"),
+                                  payee=body.get("payee") if body.get("all") else None)
+                self.send_json({"status": "ok"})
             elif path == "/api/login":
                 # the page leaves for Google next: don't treat that as the window closing
                 ACTIVITY["hold_until"] = time.time() + 300
