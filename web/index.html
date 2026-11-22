@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TREASURY · Nation of One</title>
+<style>
+  :root {
+    --bg: #0a0a0a; --panel: #0d0d0d; --line: #262626; --text: #e8e8e8; --dim: #8a8a8a;
+    --amber: #ffb000; --green: #22c55e; --red: #ef4444; --blue: #3b82f6;
+    --mono: "JetBrains Mono", "Cascadia Mono", "Cascadia Code", Consolas, "DejaVu Sans Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); font: 13px/1.5 var(--mono); }
+  body { display: flex; justify-content: center; align-items: flex-start; padding: 24px; }
+  .frame { width: 100%; max-width: 1200px; border: 1px solid var(--line); display: flex; flex-direction: column; min-height: calc(100vh - 48px); }
+
+  .topbar { background: var(--amber); color: #000; font-weight: 700; display: flex; justify-content: space-between; padding: 6px 12px; letter-spacing: .02em; }
+  .query { display: flex; align-items: center; gap: 16px; padding: 16px 12px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .dim { color: var(--dim); }
+  .badge { background: var(--green); color: #000; font-weight: 700; padding: 1px 8px; display: inline-flex; align-items: center; gap: 6px; }
+  .badge.stale { background: var(--red); }
+  .badge .dot { width: 6px; height: 6px; background: #000; border-radius: 50%; animation: pulse 2s infinite; }
+  @keyframes pulse { 50% { opacity: .2; } }
+  .headline { font-size: 22px; font-weight: 700; }
+  .headline .num { color: var(--green); }
+  .spacer { flex: 1; }
+
+  .panels { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--line); }
+  .panel { padding: 14px 16px 18px; border-right: 1px solid var(--line); min-width: 0; }
+  .panel:last-child { border-right: none; }
+  h2 { color: var(--amber); font-size: 13px; margin: 0 0 12px; letter-spacing: .02em; }
+
+  .kv { display: grid; grid-template-columns: 1fr auto; row-gap: 3px; }
+  .kv .v { text-align: right; font-variant-numeric: tabular-nums; }
+  .kv .strong { color: var(--text); font-weight: 700; border-top: 1px solid var(--line); padding-top: 6px; margin-top: 4px; }
+  .in { color: var(--green); } .out { color: var(--red); }
+  .stack { display: flex; height: 10px; margin: 14px 0 8px; gap: 2px; }
+  .legend { display: flex; gap: 14px; color: var(--dim); font-size: 11px; }
+  .legend i { display: inline-block; width: 8px; height: 8px; margin-right: 5px; }
+  .note { color: var(--dim); font-size: 11px; margin-top: 10px; }
+
+  svg.trend { width: 100%; height: 86px; display: block; }
+  .tops .row { display: grid; grid-template-columns: 1fr auto; margin-bottom: 7px; }
+  .tops .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 8px; }
+  .tops .bar { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 11px; }
+  .tops .bar span { height: 6px; background: var(--blue); display: block; }
+
+  .ledger { flex: 1; display: flex; flex-direction: column; padding: 14px 16px 0; min-height: 260px; }
+  .ledger-head { display: flex; align-items: baseline; gap: 16px; }
+  .filter { background: transparent; border: 1px solid var(--line); color: var(--text); font: inherit; padding: 3px 8px; width: 220px; }
+  .filter:focus { outline: none; border-color: var(--amber); }
+  .scroll { overflow: auto; flex: 1; max-height: 52vh; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th { position: sticky; top: 0; background: var(--bg); color: var(--dim); text-align: left; font-weight: 700; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 4px 8px; border-bottom: 1px solid #151515; white-space: nowrap; }
+  td.payee { max-width: 0; width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  th.r, td.r { text-align: right; }
+  tr:hover td { background: #141b26; }
+  tr.fresh td { animation: fresh 2.5s ease-out; }
+  @keyframes fresh { from { background: rgba(255,176,0,.25); } to { background: transparent; } }
+
+  .footer { display: flex; align-items: center; gap: 10px; padding: 12px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+  button.key { background: #1a1a1a; color: var(--text); border: 0; font: inherit; font-weight: 700; padding: 6px 14px; cursor: pointer; }
+  button.key:hover { background: #262626; }
+  button.key.primary { background: var(--amber); color: #000; }
+  button.key:disabled { opacity: .35; cursor: default; }
+  .sync { color: var(--dim); }
+  .sync .bad { color: var(--red); font-weight: 700; }
+
+  .toast { position: fixed; right: 24px; bottom: 24px; background: var(--amber); color: #000; font-weight: 700; padding: 8px 14px; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  .empty { padding: 40px 16px; color: var(--dim); }
+
+  @media (max-width: 860px) {
+    body { padding: 0; }
+    .frame { min-height: 100vh; border: 0; }
+    .panels { grid-template-columns: 1fr; }
+    .panel { border-right: none; border-bottom: 1px solid var(--line); }
+    .filter { width: 140px; }
+  }
+</style>
+</head>
+<body>
+<div class="frame">
+  <div class="topbar"><span>TREASURY &lt;GO&gt; NATION OF ONE · ACCOUNTS MONITOR</span><span id="period">—</span></div>
+
+  <div class="query">
+    <span class="dim" id="accounts">&gt; loading…</span>
+    <span class="badge" id="live"><span class="dot"></span>LIVE</span>
+    <span class="headline">CASH: <span class="num" id="cash">—</span></span>
+    <span class="spacer"></span>
+    <span class="dim" id="asof"></span>
+  </div>
+
+  <div class="empty" id="error" hidden></div>
+  <div id="body">
+    <div class="panels">
+      <section class="panel">
+        <h2 id="flow-title">1) CASH FLOW</h2>
+        <div class="kv" id="flow"></div>
+        <div class="stack" id="stack"></div>
+        <div class="legend"><span><i style="background:var(--green)"></i>IN</span><span><i style="background:var(--red)"></i>OUT</span></div>
+        <div class="note">OUT counts every debit, even transfers and fund buys, until classification lands.</div>
+      </section>
+      <section class="panel">
+        <h2>2) BALANCE TREND</h2>
+        <svg class="trend" id="trend" viewBox="0 0 300 86" preserveAspectRatio="none"></svg>
+        <div class="kv" id="trend-kv" style="margin-top:10px"></div>
+      </section>
+      <section class="panel">
+        <h2>3) WHERE IT WENT</h2>
+        <div class="tops" id="tops"></div>
+      </section>
+    </div>
+
+    <section class="ledger">
+      <div class="ledger-head">
+        <h2 id="ledger-title">4) LEDGER</h2>
+        <span class="spacer"></span>
+        <input class="filter" id="filter" placeholder="/ filter payee" autocomplete="off">
+      </div>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>DATE</th><th>PAYEE</th><th class="r">OUT</th><th class="r">IN</th><th class="r">BALANCE</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div class="footer">
+    <button class="key" id="prev">&lt;←&gt; PREV</button>
+    <button class="key" id="next">&lt;→&gt; NEXT</button>
+    <button class="key primary" id="latest">&lt;L&gt; LATEST</button>
+    <span class="spacer"></span>
+    <span class="sync" id="sync"></span>
+  </div>
+</div>
+<div class="toast" id="toast">NEW DATA LOADED</div>
+
+<script>
+const POLL_MS = 3000;
+const $ = id => document.getElementById(id);
+const state = { data: null, month: null, stamp: null, seen: new Set() };
+
+const money = (paise, dec = false) =>
+  (paise / 100).toLocaleString("en-IN", { minimumFractionDigits: dec ? 2 : 0, maximumFractionDigits: dec ? 2 : 0 });
+const monthLabel = ym => new Date(ym + "-01T00:00:00").toLocaleString("en-GB", { month: "short", year: "numeric" }).toUpperCase().replace(" ", "-");
+const dayLabel = iso => new Date(iso + "T00:00:00").toLocaleString("en-GB", { day: "2-digit", month: "short" }).toUpperCase().replace(" ", "-");
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+async function load(month) {
+  const res = await fetch("/api/summary" + (month ? "?month=" + month : ""));
+  const data = await res.json();
+  state.stamp = data.stamp;
+  $("error").hidden = !data.error;
+  $("body").hidden = !!data.error;
+  if (data.error) { $("error").textContent = data.error; return; }
+  state.data = data;
+  state.month = data.month ? data.month.id : null;
+  render();
+}
+
+function render() {
+  const d = state.data;
+  // accounts + cash
+  if (d.accounts.length) {
+    $("accounts").textContent = "> " + d.accounts.map(a => `${a.bank} ••${a.last4}`).join("  ");
+    $("cash").textContent = "₹" + money(d.accounts.reduce((s, a) => s + (a.balance || 0), 0), true);
+    const asOf = d.accounts.map(a => a.as_of).sort()[0];
+    $("asof").textContent = "as of " + new Date(asOf + "T00:00:00").toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric" }).toUpperCase().replaceAll(" ", "-");
+  } else {
+    $("accounts").textContent = "> no statements yet: run python main.py --once";
+  }
+  // sync
+  const s = d.sync;
+  $("sync").innerHTML = `EMAILS ${s.ok} OK` + (s.failed ? ` · <span class="bad">${s.failed} FAILED</span>` : "") +
+    (s.skipped ? ` · ${s.skipped} SKIPPED` : "") + ` · LAST SYNC ${s.last ? s.last.slice(5, 16) : "—"}`;
+
+  const m = d.month;
+  const i = d.months.indexOf(state.month);
+  $("prev").disabled = i <= 0;
+  $("next").disabled = i < 0 || i >= d.months.length - 1;
+  $("latest").disabled = i === d.months.length - 1;
+  if (!m) return;
+
+  const label = monthLabel(m.id);
+  $("period").textContent = label + " · INR";
+  $("flow-title").textContent = "1) CASH FLOW · " + label;
+
+  // cash flow
+  const net = m.in - m.out;
+  $("flow").innerHTML = `
+    <span class="dim">IN</span><span class="v in">${money(m.in)}</span>
+    <span class="dim">OUT</span><span class="v out">-${money(m.out)}</span>
+    <span class="strong">NET</span><span class="v strong ${net >= 0 ? "in" : "out"}">${money(net)}</span>
+    <span class="dim">TRANSACTIONS</span><span class="v">${m.count}</span>`;
+  const total = m.in + m.out || 1;
+  $("stack").innerHTML = `<span style="flex:${m.in / total};background:var(--green)"></span><span style="flex:${m.out / total};background:var(--red)"></span>`;
+
+  // balance trend (svg area)
+  const b = m.balances;
+  if (b.length) {
+    const lo = Math.min(...b), hi = Math.max(...b), span = hi - lo || 1;
+    const x = k => (b.length === 1 ? 150 : (k / (b.length - 1)) * 300);
+    const y = v => 80 - ((v - lo) / span) * 72;
+    const pts = b.map((v, k) => `${x(k).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+    $("trend").innerHTML = `
+      <polygon points="0,86 ${pts} 300,86" fill="rgba(59,130,246,.15)"/>
+      <polyline points="${pts}" fill="none" stroke="var(--blue)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+      <line x1="0" x2="300" y1="${y(lo)}" y2="${y(lo)}" stroke="#262626" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>`;
+    $("trend-kv").innerHTML = `
+      <span class="dim">LOW</span><span class="v out">${money(lo)}</span>
+      <span class="dim">HIGH</span><span class="v in">${money(hi)}</span>
+      <span class="dim">END</span><span class="v">${money(b[b.length - 1])}</span>`;
+  } else { $("trend").innerHTML = ""; $("trend-kv").innerHTML = ""; }
+
+  // where it went
+  $("tops").innerHTML = m.top.map(t => {
+    const share = m.out ? t.total / m.out : 0;
+    return `<div class="row"><span class="name">${esc(t.name)}</span><span class="out">${money(t.total)}</span>
+      <div class="bar"><span style="width:${Math.max(2, share * 100)}%"></span>${Math.round(share * 100)}% · ${t.times}x</div></div>`;
+  }).join("") || `<span class="dim">no money out this month</span>`;
+
+  renderLedger();
+}
+
+function renderLedger() {
+  const m = state.data.month;
+  const f = $("filter").value.trim().toLowerCase();
+  const rows = m.ledger.filter(r => !f || String(r.payee).toLowerCase().includes(f));
+  $("ledger-title").textContent = `4) LEDGER · ${rows.length} ROWS`;
+  $("rows").innerHTML = rows.map(r => {
+    const key = [r.date, r.debit, r.credit, r.balance].join("|");
+    const fresh = state.seen.size && !state.seen.has(key);
+    return `<tr class="${fresh ? "fresh" : ""}"><td>${dayLabel(r.date)}</td><td class="payee" title="${esc(r.payee)}">${esc(r.payee)}</td>
+      <td class="r out">${r.debit ? "-" + money(r.debit, true) : ""}</td>
+      <td class="r in">${r.credit ? money(r.credit, true) : ""}</td>
+      <td class="r">${money(r.balance, true)}</td></tr>`;
+  }).join("");
+  m.ledger.forEach(r => state.seen.add([r.date, r.debit, r.credit, r.balance].join("|")));
+}
+
+function go(step) {
+  const ms = state.data.months, i = ms.indexOf(state.month) + step;
+  if (i >= 0 && i < ms.length) load(ms[i]);
+}
+
+async function poll() {
+  try {
+    const { stamp } = await (await fetch("/api/stamp")).json();
+    $("live").classList.remove("stale");
+    if (stamp !== state.stamp) {
+      const hadData = !!state.data;
+      await load(state.month);
+      if (!hadData && !state.data) return;  // still no database: no toast
+      $("toast").classList.add("show");
+      setTimeout(() => $("toast").classList.remove("show"), 2000);
+    }
+  } catch { $("live").classList.add("stale"); }  // server stopped
+}
+
+$("prev").onclick = () => go(-1);
+$("next").onclick = () => go(1);
+$("latest").onclick = () => load(null);
+$("filter").oninput = renderLedger;
+document.addEventListener("keydown", e => {
+  if (e.target === $("filter")) { if (e.key === "Escape") { $("filter").value = ""; renderLedger(); $("filter").blur(); } return; }
+  if (e.key === "ArrowLeft") go(-1);
+  if (e.key === "ArrowRight") go(1);
+  if (e.key === "l" || e.key === "L") load(null);
+  if (e.key === "/") { e.preventDefault(); $("filter").focus(); }
+});
+
+load(null).then(() => setInterval(poll, POLL_MS));
+</script>
+</body>
+</html>
