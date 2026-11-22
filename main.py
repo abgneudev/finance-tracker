@@ -1,4 +1,9 @@
-"""Poll Gmail for ICICI statements, then download, parse and save them.
+"""Poll Gmail for statements, then download, parse and save them.
+
+Two kinds of email:
+  - ICICI bank statements -> transactions (statement_parser + db)
+  - CAS statements (CAMS/KFintech now, CDSL from December) -> investment holdings (investments)
+After every check it also refreshes fund prices (AMFI) and the gold rate (IBJA).
 
     python main.py           # check now, then every POLL_INTERVAL (Ctrl+C to stop)
     python main.py --once    # a single check, then exit (asks you to log in if needed)
@@ -14,9 +19,18 @@ from dotenv import load_dotenv
 
 import db
 import gmail_client
+import investments
 from statement_parser import parse_statement
 
 log = logging.getLogger("finance")
+
+# CAMS mailback + depository CAS. Override with CAS_QUERY in .env if a sender changes.
+DEFAULT_CAS_QUERY = (
+    'has:attachment filename:pdf '
+    '(from:donotreply@camsonline.com OR from:kfintech.com OR from:cdslindia.com '
+    'OR from:cdslindia.co.in OR from:cdslstatement.com OR from:nsdl.co.in OR from:nsdl.com) '
+    '"Consolidated Account Statement"'
+)
 
 
 def parse_interval(text):
@@ -47,7 +61,28 @@ def record(conn, summary, status, error=None):
         )
 
 
-def process_message(service, conn, message_id):
+def handle_bank_pdf(conn, path, message_id):
+    data = parse_statement(path, os.environ["STATEMENT_PASSWORD"])
+    result = db.save_statement(conn, data, path, message_id)
+    if result is None:
+        log.info("  %s: statement already saved", path.name)
+    else:
+        _, new_txns, improved = result
+        log.info("  %s: %d new transactions, %d names improved", path.name, new_txns, improved)
+
+
+def handle_cas_pdf(conn, path, message_id):
+    passwords = [os.environ.get("CAS_PASSWORD"), os.environ.get("CDSL_CAS_PASSWORD")]
+    data = investments.parse_cas(path, passwords)
+    result = investments.save_cas(conn, data, path, message_id)
+    if result is None:
+        log.info("  %s: CAS already saved", path.name)
+    else:
+        log.info("  %s: %s CAS as of %s, %d holdings", path.name, data["source"],
+                 data["period_to"], result[1])
+
+
+def process_message(service, conn, message_id, handler):
     summary = gmail_client.get_summary(service, message_id)
     log.info("processing: %s", summary["subject"])
     record(conn, summary, "processing")  # must exist before statements can point to it
@@ -57,13 +92,7 @@ def process_message(service, conn, message_id):
             record(conn, summary, "skipped", "no PDF attachment")
             return
         for path in paths:
-            data = parse_statement(path, os.environ["STATEMENT_PASSWORD"])
-            result = db.save_statement(conn, data, path, message_id)
-            if result is None:
-                log.info("  %s: statement already saved", path.name)
-            else:
-                _, new_txns, improved = result
-                log.info("  %s: %d new transactions, %d names improved", path.name, new_txns, improved)
+            handler(conn, path, message_id)
         record(conn, summary, "ok")
     except Exception as exc:  # one bad email must not stop the others
         record(conn, summary, "failed", f"{type(exc).__name__}: {exc}")
@@ -73,11 +102,27 @@ def process_message(service, conn, message_id):
 def check_once(conn):
     # run by hand in a terminal: ask for login if needed; run unattended: just report it
     service = gmail_client.get_service(interactive=sys.stdin.isatty())
-    ids = gmail_client.search(service, gmail_client.DEFAULT_QUERY, max_results=50)
-    new = [i for i in ids if not is_done(conn, i)]
-    log.info("found %d statement emails, %d new", len(ids), len(new))
-    for message_id in reversed(new):  # oldest first
-        process_message(service, conn, message_id)
+    searches = [
+        ("statement", gmail_client.DEFAULT_QUERY, handle_bank_pdf),
+        ("CAS", os.environ.get("CAS_QUERY") or DEFAULT_CAS_QUERY, handle_cas_pdf),
+    ]
+    for label, query, handler in searches:
+        ids = gmail_client.search(service, query, max_results=50)
+        new = [i for i in ids if not is_done(conn, i)]
+        log.info("found %d %s emails, %d new", len(ids), label, len(new))
+        for message_id in reversed(new):  # oldest first
+            process_message(service, conn, message_id, handler)
+
+    try:
+        log.info("fund prices updated: %d fund(s)", investments.update_prices(conn))
+    except Exception as exc:  # AMFI down or offline: the CAS values are used meanwhile
+        log.warning("couldn't fetch fund prices: %s", exc)
+    try:
+        rate = investments.update_gold_rate()
+        if rate:
+            log.info("gold rate updated: IBJA %s, %s %s", rate["purity"], rate["as_of"], rate["session"])
+    except Exception as exc:  # IBJA down: the last known rate is kept
+        log.warning("couldn't fetch the gold rate: %s", exc)
 
 
 def main():
@@ -90,6 +135,7 @@ def main():
     interval_text = os.environ.get("POLL_INTERVAL", "1d")
     interval = parse_interval(interval_text)
     conn = db.connect(os.environ["DB_PATH"])
+    investments.ensure_schema(conn)
 
     while True:
         try:

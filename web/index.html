@@ -4,151 +4,334 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TREASURY · Nation of One</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23ffb000'/%3E%3Ctext x='32' y='47' font-size='42' font-family='monospace' font-weight='700' text-anchor='middle' fill='%23000'%3E%E2%82%B9%3C/text%3E%3C/svg%3E">
 <style>
   :root {
-    --bg: #0a0a0a; --panel: #0d0d0d; --line: #262626; --text: #e8e8e8; --dim: #8a8a8a;
+    color-scheme: dark;  /* native date picker, calendar icon and scrollbars in dark */
+    --bg: #0a0a0a; --line: #242424; --text: #e8e8e8; --dim: #8a8a8a;
     --amber: #ffb000; --green: #22c55e; --red: #ef4444; --blue: #3b82f6;
+    /* sidebar: a muted, warm step up from black */
+    --side: #15130d; --side-line: #262213; --side-text: #b3aa8f; --side-hover: #1e1b11; --side-on: #2a2516;
+    /* buttons: yellow is only for the main action; everything else is grey */
+    --btn: #262626; --btn-hover: #313131; --btn-text: #e4e4e4;
     --mono: "JetBrains Mono", "Cascadia Mono", "Cascadia Code", Consolas, "DejaVu Sans Mono", monospace;
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); font: 13px/1.5 var(--mono); }
-  body { display: flex; justify-content: center; align-items: flex-start; padding: 24px; }
-  .frame { width: 100%; max-width: 1200px; border: 1px solid var(--line); display: flex; flex-direction: column; min-height: calc(100vh - 48px); }
-
-  .topbar { background: var(--amber); color: #000; font-weight: 700; display: flex; justify-content: space-between; padding: 6px 12px; letter-spacing: .02em; }
-  .query { display: flex; align-items: center; gap: 16px; padding: 16px 12px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
   .dim { color: var(--dim); }
+  .in { color: var(--green); } .out { color: var(--red); }
+  .spacer { flex: 1; }
+
+  /* ---------- layout: sidebar + main ---------- */
+  .app { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+  .side { background: var(--side); border-right: 1px solid var(--side-line); display: flex; flex-direction: column;
+          padding: 18px 12px; gap: 18px; position: sticky; top: 0; height: 100vh; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 0 6px; }
+  .logo { width: 30px; height: 30px; background: var(--amber); color: #000; display: grid; place-items: center; font-weight: 700; font-size: 17px; }
+  .brand b { display: block; color: var(--amber); letter-spacing: .06em; }
+  .brand small { display: block; color: var(--side-text); font-size: 10px; letter-spacing: .08em; }
+  .menu { display: flex; flex-direction: column; gap: 2px; }
+  .menu button { display: flex; align-items: center; justify-content: space-between; background: transparent; border: 0;
+                 border-left: 2px solid transparent; color: var(--side-text); font: inherit; font-weight: 700;
+                 letter-spacing: .04em; padding: 9px 10px; cursor: pointer; text-align: left; }
+  .menu button:hover { background: var(--side-hover); color: #ddd3b4; }
+  .menu button.on { background: var(--side-on); color: var(--amber); border-left-color: var(--amber); }
+  kbd { font: 10px var(--mono); color: #6f6750; border: 1px solid #3a3421; padding: 0 5px; }
+  .menu button.on kbd { color: var(--amber); border-color: #5a4a1a; }
+  .side-foot { margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding: 0 6px; font-size: 11px; color: var(--side-text); }
+  .side-foot .bad { color: var(--red); font-weight: 700; }
+  .main { min-width: 0; display: flex; flex-direction: column; }
+
+  /* ---------- buttons ---------- */
+  button.key { background: var(--btn); color: var(--btn-text); border: 1px solid transparent; font: inherit; font-weight: 700;
+               padding: 6px 14px; cursor: pointer; white-space: nowrap; }
+  button.key:hover:not(:disabled) { background: var(--btn-hover); }
+  button.key.primary { background: var(--amber); color: #000; }
+  button.key.primary:hover:not(:disabled) { background: #ffc233; }
+  button.key.on { background: #2e2815; color: var(--amber); border-color: #6b5517; }
+  button.key:disabled { opacity: .35; cursor: default; }
+  button.key.block { width: 100%; padding: 9px 12px; }
+  button.key.busy { animation: pulse 1s infinite; }
+
+  /* ---------- header ---------- */
+  .query { display: flex; align-items: center; gap: 16px; padding: 18px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
   .badge { background: var(--green); color: #000; font-weight: 700; padding: 1px 8px; display: inline-flex; align-items: center; gap: 6px; }
   .badge.stale { background: var(--red); }
   .badge .dot { width: 6px; height: 6px; background: #000; border-radius: 50%; animation: pulse 2s infinite; }
   @keyframes pulse { 50% { opacity: .2; } }
   .headline { font-size: 22px; font-weight: 700; }
   .headline .num { color: var(--green); }
-  .spacer { flex: 1; }
+  .banner { display: flex; align-items: center; gap: 14px; padding: 10px 20px; background: #1f1700; border-bottom: 1px solid var(--amber);
+            color: var(--amber); font-weight: 700; flex-wrap: wrap; }
 
-  .panels { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--line); }
-  .panel { padding: 14px 16px 18px; border-right: 1px solid var(--line); min-width: 0; }
-  .panel:last-child { border-right: none; }
+  /* ---------- bank toolbar ---------- */
+  .toolbar { display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .toolbar .sep { width: 1px; height: 22px; background: var(--line); margin: 0 6px; }
+  select.month { background: var(--btn); color: var(--btn-text); border: 1px solid transparent; font: inherit; font-weight: 700;
+                 padding: 6px 10px; cursor: pointer; min-width: 150px; }
+  select.month:focus { outline: none; border-color: #555; }
+  .filter { background: #111; border: 1px solid #333; color: var(--text); font: inherit; padding: 6px 10px; width: 220px; }
+  .filter:focus { outline: none; border-color: var(--amber); }
+
+  /* ---------- panels ---------- */
   h2 { color: var(--amber); font-size: 13px; margin: 0 0 12px; letter-spacing: .02em; }
+  .panels { display: grid; grid-template-columns: 1fr 1.4fr; border-bottom: 1px solid var(--line); }
+  .panel { padding: 16px 20px 18px; border-right: 1px solid var(--line); min-width: 0; }
+  .panel:last-child { border-right: none; }
+  .cols2 { display: grid; grid-template-columns: 3fr 2fr; border-bottom: 1px solid var(--line); }
+  .cols2 > section { padding: 16px 20px 20px; border-right: 1px solid var(--line); min-width: 0; }
+  .cols2 > section:last-child { border-right: none; }
+  .wide { padding: 16px 20px 20px; border-bottom: 1px solid var(--line); }
 
   .kv { display: grid; grid-template-columns: 1fr auto; row-gap: 3px; }
   .kv .v { text-align: right; font-variant-numeric: tabular-nums; }
   .kv .strong { color: var(--text); font-weight: 700; border-top: 1px solid var(--line); padding-top: 6px; margin-top: 4px; }
-  .in { color: var(--green); } .out { color: var(--red); }
   .stack { display: flex; height: 10px; margin: 14px 0 8px; gap: 2px; }
-  .legend { display: flex; gap: 14px; color: var(--dim); font-size: 11px; }
+  .legend { display: flex; gap: 14px; color: var(--dim); font-size: 11px; flex-wrap: wrap; }
   .legend i { display: inline-block; width: 8px; height: 8px; margin-right: 5px; }
   .note { color: var(--dim); font-size: 11px; margin-top: 10px; }
-
   svg.trend { width: 100%; height: 86px; display: block; }
-  .tops .row { display: grid; grid-template-columns: 1fr auto; margin-bottom: 7px; }
-  .tops .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 8px; }
-  .tops .bar { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; color: var(--dim); font-size: 11px; }
-  .tops .bar span { height: 6px; background: var(--blue); display: block; }
 
-  .ledger { flex: 1; display: flex; flex-direction: column; padding: 14px 16px 0; min-height: 260px; }
-  .ledger-head { display: flex; align-items: baseline; gap: 16px; }
-  .filter { background: transparent; border: 1px solid var(--line); color: var(--text); font: inherit; padding: 3px 8px; width: 220px; }
-  .filter:focus { outline: none; border-color: var(--amber); }
-  .scroll { overflow: auto; flex: 1; max-height: 52vh; }
+  .big { font-size: 34px; font-weight: 700; color: var(--green); margin: 4px 0 14px; font-variant-numeric: tabular-nums; }
+  .parts .row { display: grid; grid-template-columns: 1fr auto 56px; gap: 10px; padding: 5px 0; border-bottom: 1px solid #151515; }
+  .parts .v, .parts .p { text-align: right; font-variant-numeric: tabular-nums; }
+  .parts .p { color: var(--dim); }
+  .alloc { display: flex; height: 12px; gap: 2px; margin: 16px 0 8px; }
+
+  /* ---------- tables ---------- */
+  .ledger { flex: 1; display: flex; flex-direction: column; padding: 16px 20px 0; min-height: 260px; }
+  .scroll { overflow: auto; flex: 1; max-height: 56vh; }
   table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th.sort { cursor: pointer; user-select: none; }
+  th.sort:hover { color: var(--text); }
+  th.sort.on { color: var(--amber); }
+  th .arrow { display: inline-block; width: 10px; margin-left: 4px; }
   th { position: sticky; top: 0; background: var(--bg); color: var(--dim); text-align: left; font-weight: 700; padding: 6px 8px; border-bottom: 1px solid var(--line); }
-  td { padding: 4px 8px; border-bottom: 1px solid #151515; white-space: nowrap; }
-  td.payee { max-width: 0; width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  td { padding: 5px 8px; border-bottom: 1px solid #151515; white-space: nowrap; }
+  td.payee, td.name { max-width: 0; width: 100%; overflow: hidden; text-overflow: ellipsis; }
   th.r, td.r { text-align: right; }
-  tr:hover td { background: #141b26; }
+  tr:hover td { background: #131a24; }
   tr.fresh td { animation: fresh 2.5s ease-out; }
   @keyframes fresh { from { background: rgba(255,176,0,.25); } to { background: transparent; } }
+  tr.total td { font-weight: 700; border-top: 1px solid var(--line); }
+  .tag { font-size: 11px; padding: 0 6px; border: 1px solid var(--line); color: var(--dim); }
 
-  .footer { display: flex; align-items: center; gap: 10px; padding: 12px; border-top: 1px solid var(--line); flex-wrap: wrap; }
-  button.key { background: #1a1a1a; color: var(--text); border: 0; font: inherit; font-weight: 700; padding: 6px 14px; cursor: pointer; }
-  button.key:hover { background: #262626; }
-  button.key.primary { background: var(--amber); color: #000; }
-  button.key:disabled { opacity: .35; cursor: default; }
-  .sync { color: var(--dim); }
-  .sync .bad { color: var(--red); font-weight: 700; }
+  /* ---------- gold ---------- */
+  .goldhead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+  .goldhead h2 { margin: 0; }
+  .ratechip { color: var(--dim); }
+  .ratechip b { color: var(--amber); }
+  .seg { display: inline-flex; background: var(--btn); }
+  .seg button { background: transparent; color: var(--dim); border: 0; font: inherit; font-weight: 700; padding: 6px 12px; cursor: pointer; }
+  .seg button.on { background: #3a3a3a; color: var(--text); }
+  form.fields { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--line); }
+  form.fields label { display: flex; flex-direction: column; gap: 4px; color: var(--dim); font-size: 11px; font-weight: 700; letter-spacing: .03em; }
+  form.fields label.grow { flex: 1; min-width: 180px; }
+  form.fields input { background: #111; border: 1px solid #333; color: var(--text); font: 13px var(--mono); padding: 7px 10px; width: 160px; }
+  form.fields label.grow input { width: 100%; }
+  form.fields input:focus { outline: none; border-color: var(--amber); }
+  form.fields input::-webkit-calendar-picker-indicator { cursor: pointer; opacity: .8; }
+  form.fields button { height: 33px; }
+  button.x { background: none; border: 0; color: var(--dim); cursor: pointer; font: inherit; }
+  button.x:hover { color: var(--red); }
 
-  .toast { position: fixed; right: 24px; bottom: 24px; background: var(--amber); color: #000; font-weight: 700; padding: 8px 14px; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  /* ---------- feedback ---------- */
+  .synclog { border-top: 1px solid var(--line); padding: 10px 20px; color: var(--dim); font-size: 12px; position: relative; margin-top: auto; }
+  .synclog pre { margin: 0; white-space: pre-wrap; font: inherit; }
+  .synclog .close { position: absolute; right: 16px; top: 8px; cursor: pointer; color: var(--dim); background: none; border: 0; font: inherit; }
+  .toast { position: fixed; right: 24px; bottom: 24px; background: var(--amber); color: #000; font-weight: 700; padding: 8px 14px;
+           opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 10; }
+  .toast.bad { background: var(--red); color: #fff; }
   .toast.show { opacity: 1; }
-  .empty { padding: 40px 16px; color: var(--dim); }
+  .empty { padding: 40px 20px; color: var(--dim); }
 
+  /* ---------- narrow screens: sidebar becomes a top bar ---------- */
   @media (max-width: 860px) {
-    body { padding: 0; }
-    .frame { min-height: 100vh; border: 0; }
-    .panels { grid-template-columns: 1fr; }
-    .panel { border-right: none; border-bottom: 1px solid var(--line); }
+    .app { grid-template-columns: 1fr; }
+    .side { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 10px; gap: 10px; }
+    .brand small, .side-foot .sync { display: none; }
+    .menu { flex-direction: row; }
+    .menu button { border-left: 0; border-bottom: 2px solid transparent; padding: 6px 8px; }
+    .menu button.on { border-bottom-color: var(--amber); }
+    .menu kbd { display: none; }
+    .side-foot { margin: 0; }
+    .side > .key.block { width: auto; order: 9; }
+    .panels, .cols2 { grid-template-columns: 1fr; }
+    .panel, .cols2 > section { border-right: none; border-bottom: 1px solid var(--line); }
     .filter { width: 140px; }
   }
 </style>
 </head>
 <body>
-<div class="frame">
-  <div class="topbar"><span>TREASURY &lt;GO&gt; NATION OF ONE · ACCOUNTS MONITOR</span><span id="period">—</span></div>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><span class="logo">₹</span><div><b>TREASURY</b><small>NATION OF ONE</small></div></div>
+    <button class="key primary block" id="sync">SYNC GMAIL <kbd style="color:#000;border-color:#00000055">S</kbd></button>
+    <nav class="menu">
+      <button data-view="overview"><span>OVERVIEW</span><kbd>1</kbd></button>
+      <button data-view="bank"><span>BANK</span><kbd>2</kbd></button>
+      <button data-view="invest"><span>INVESTMENTS</span><kbd>3</kbd></button>
+    </nav>
+    <div class="side-foot">
+      <span><span class="badge" id="live"><span class="dot"></span>LIVE</span></span>
+      <div class="sync" id="syncinfo"></div>
+    </div>
+  </aside>
 
-  <div class="query">
-    <span class="dim" id="accounts">&gt; loading…</span>
-    <span class="badge" id="live"><span class="dot"></span>LIVE</span>
-    <span class="headline">CASH: <span class="num" id="cash">—</span></span>
-    <span class="spacer"></span>
-    <span class="dim" id="asof"></span>
-  </div>
+  <main class="main">
+    <header class="query">
+      <span class="dim" id="accounts">&gt; loading…</span>
+      <span class="headline"><span id="hlabel">NET WORTH</span>: <span class="num" id="cash">—</span></span>
+      <span class="spacer"></span>
+      <span class="dim" id="asof"></span>
+    </header>
 
-  <div class="empty" id="error" hidden></div>
-  <div id="body">
-    <div class="panels">
-      <section class="panel">
-        <h2 id="flow-title">1) CASH FLOW</h2>
-        <div class="kv" id="flow"></div>
-        <div class="stack" id="stack"></div>
-        <div class="legend"><span><i style="background:var(--green)"></i>IN</span><span><i style="background:var(--red)"></i>OUT</span></div>
-        <div class="note">OUT counts every debit, even transfers and fund buys, until classification lands.</div>
-      </section>
-      <section class="panel">
-        <h2>2) BALANCE TREND</h2>
-        <svg class="trend" id="trend" viewBox="0 0 300 86" preserveAspectRatio="none"></svg>
-        <div class="kv" id="trend-kv" style="margin-top:10px"></div>
-      </section>
-      <section class="panel">
-        <h2>3) WHERE IT WENT</h2>
-        <div class="tops" id="tops"></div>
-      </section>
+    <div class="banner" id="loginbar" hidden>
+      <span>GMAIL LOGIN EXPIRED. SIGN IN ONCE, THEN SYNC RUNS.</span>
+      <button class="key primary" id="login">LOG IN WITH GOOGLE</button>
     </div>
 
-    <section class="ledger">
-      <div class="ledger-head">
-        <h2 id="ledger-title">4) LEDGER</h2>
+    <!-- ===================== OVERVIEW ===================== -->
+    <div id="view-overview" hidden>
+      <div class="cols2">
+        <section>
+          <h2>1) NET WORTH</h2>
+          <div class="big" id="nw">—</div>
+          <div class="parts" id="parts"></div>
+          <div class="alloc" id="alloc"></div>
+          <div class="legend" id="alloc-legend"></div>
+        </section>
+        <section>
+          <h2>2) SOURCES · AS OF</h2>
+          <div class="kv" id="sources"></div>
+          <div class="note">Credit card dues aren't tracked yet, so this is assets only.</div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ===================== BANK ===================== -->
+    <div id="view-bank" hidden>
+      <div class="toolbar">
+        <button class="key" id="prev" title="previous month (←)">◀ PREV</button>
+        <select class="month" id="month" title="pick a month"></select>
+        <button class="key" id="next" title="next month (→)">NEXT ▶</button>
+        <span class="sep"></span>
+        <button class="key" id="all" title="every transaction (A)">ALL</button>
+        <button class="key" id="latest" title="latest month (L)">LATEST</button>
         <span class="spacer"></span>
         <input class="filter" id="filter" placeholder="/ filter payee" autocomplete="off">
       </div>
-      <div class="scroll">
-        <table>
-          <thead><tr><th>DATE</th><th>PAYEE</th><th class="r">OUT</th><th class="r">IN</th><th class="r">BALANCE</th></tr></thead>
-          <tbody id="rows"></tbody>
-        </table>
+      <div class="empty" id="error" hidden></div>
+      <div id="body">
+        <div class="panels">
+          <section class="panel">
+            <h2 id="flow-title">1) CASH FLOW</h2>
+            <div class="kv" id="flow"></div>
+            <div class="stack" id="stack"></div>
+            <div class="legend"><span><i style="background:var(--green)"></i>IN</span><span><i style="background:var(--red)"></i>OUT</span></div>
+            <div class="note">OUT counts every debit, even transfers and fund buys, until classification lands.</div>
+          </section>
+          <section class="panel">
+            <h2>2) BALANCE TREND</h2>
+            <svg class="trend" id="trend" viewBox="0 0 300 86" preserveAspectRatio="none"></svg>
+            <div class="kv" id="trend-kv" style="margin-top:10px"></div>
+          </section>
+        </div>
+        <section class="ledger">
+          <h2 id="ledger-title">3) LEDGER</h2>
+          <div class="scroll">
+            <table>
+              <thead id="ledger-head"><tr>
+                <th class="sort" data-sort="date">DATE<span class="arrow"></span></th>
+                <th class="sort" data-sort="payee">PAYEE<span class="arrow"></span></th>
+                <th class="sort r" data-sort="out">OUT<span class="arrow"></span></th>
+                <th class="sort r" data-sort="in">IN<span class="arrow"></span></th>
+                <th class="sort r" data-sort="balance">BALANCE<span class="arrow"></span></th>
+              </tr></thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+        </section>
       </div>
-    </section>
-  </div>
+    </div>
 
-  <div class="footer">
-    <button class="key" id="prev">&lt;←&gt; PREV</button>
-    <button class="key" id="next">&lt;→&gt; NEXT</button>
-    <button class="key primary" id="latest">&lt;L&gt; LATEST</button>
-    <span class="spacer"></span>
-    <span class="sync" id="sync"></span>
-  </div>
+    <!-- ===================== INVESTMENTS ===================== -->
+    <div id="view-invest" hidden>
+      <section class="wide">
+        <h2 id="hold-title">1) HOLDINGS</h2>
+        <div class="note" id="hold-empty" hidden></div>
+        <div style="overflow-x:auto"><table id="hold-table">
+          <thead><tr><th>HOLDING</th><th>TYPE</th><th class="r">UNITS</th><th class="r">INVESTED</th><th class="r">VALUE</th><th class="r">GAIN</th><th class="r">PRICE AS OF</th></tr></thead>
+          <tbody id="hold-rows"></tbody>
+        </table></div>
+      </section>
+      <section class="wide">
+        <div class="goldhead">
+          <h2>2) GOLD</h2>
+          <span class="spacer"></span>
+          <span class="ratechip" id="rate-info"></span>
+          <span class="seg" id="purity"></span>
+          <button class="key" id="rate-refresh" title="fetch today's IBJA rate">↻ RATE</button>
+        </div>
+        <div style="overflow-x:auto"><table>
+          <thead><tr><th>BOUGHT</th><th class="r">GRAMS</th><th class="r">PAID</th><th class="r">PAID / g</th><th class="r">VALUE NOW</th><th class="r">GAIN</th><th>NOTE</th><th></th></tr></thead>
+          <tbody id="gold-rows"></tbody>
+        </table></div>
+        <form class="fields" id="gold-add">
+          <label>DATE BOUGHT<input name="date" type="date" required></label>
+          <label>GRAMS<input name="grams" type="number" step="0.001" min="0.001" placeholder="e.g. 2.5" required></label>
+          <label>AMOUNT PAID ₹<input name="paid" type="number" step="0.01" min="0" placeholder="incl. GST" required></label>
+          <label class="grow">NOTE<input name="note" placeholder="optional, e.g. Groww digital gold" maxlength="80"></label>
+          <button class="key primary">+ ADD GOLD</button>
+        </form>
+        <form class="fields" id="gold-rate" hidden>
+          <label>YOUR RATE ₹/g<input name="rate" type="number" step="0.01" min="1" placeholder="today's rate" required></label>
+          <button class="key">SET MANUALLY</button>
+          <span class="dim">Only needed if IBJA can't be reached.</span>
+        </form>
+      </section>
+    </div>
+
+    <div class="synclog" id="synclog" hidden><button class="close" id="logclose">×</button><pre id="loglines"></pre></div>
+  </main>
 </div>
-<div class="toast" id="toast">NEW DATA LOADED</div>
+<div class="toast" id="toast"></div>
 
 <script>
 const POLL_MS = 3000;
 const $ = id => document.getElementById(id);
-const state = { data: null, month: null, stamp: null, seen: new Set() };
+const state = { data: null, month: null, stamp: null, seen: new Set(), port: null, view: "overview", ibjaFailed: false,
+                sort: { key: "date", dir: -1 } };
+// first click on a column sorts the useful way round: newest, A to Z, biggest
+const SORT_DEFAULT = { date: -1, payee: 1, out: -1, in: -1, balance: -1 };
+const VIEWS = ["overview", "bank", "invest"];
+const COLORS = { BANK: "#3b82f6", LIQUID: "#8b5cf6", DEBT: "#a78bfa", EQUITY: "#22c55e", STOCKS: "#14b8a6", BONDS: "#64748b", GOLD: "#ffb000", OTHER: "#8a8a8a" };
+const color = k => COLORS[k] || COLORS.OTHER;
 
+// ---------- formatting ----------
 const money = (paise, dec = false) =>
   (paise / 100).toLocaleString("en-IN", { minimumFractionDigits: dec ? 2 : 0, maximumFractionDigits: dec ? 2 : 0 });
-const monthLabel = ym => new Date(ym + "-01T00:00:00").toLocaleString("en-GB", { month: "short", year: "numeric" }).toUpperCase().replace(" ", "-");
-const dayLabel = iso => new Date(iso + "T00:00:00").toLocaleString("en-GB", { day: "2-digit", month: "short" }).toUpperCase().replace(" ", "-");
+const units = q => Number(q).toLocaleString("en-IN", { maximumFractionDigits: 3 });
+const monthLabel = ym => ym === "all" ? "ALL TIME"
+  : new Date(ym + "-01T00:00:00").toLocaleString("en-GB", { month: "short", year: "numeric" }).toUpperCase().replace(" ", "-");
+const dayLabel = (iso, withYear) => new Date(iso + "T00:00:00")
+  .toLocaleString("en-GB", withYear ? { day: "2-digit", month: "short", year: "2-digit" } : { day: "2-digit", month: "short" })
+  .toUpperCase().replaceAll(" ", "-");
+const fmtDate = iso => iso ? new Date(iso + "T00:00:00").toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric" }).toUpperCase().replaceAll(" ", "-") : "—";
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function toast(msg, bad = false) {
+  const t = $("toast");
+  t.textContent = msg; t.classList.toggle("bad", bad); t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), bad ? 5000 : 2500);
+}
+const post = url => fetch(url, { method: "POST", headers: { "X-Treasury": "1" } }).then(r => r.json());
+const postJSON = (url, body) => fetch(url, {
+  method: "POST", headers: { "X-Treasury": "1", "Content-Type": "application/json" }, body: JSON.stringify(body),
+}).then(r => r.json());
+
+// =============================== BANK ===============================
 
 async function load(month) {
   const res = await fetch("/api/summary" + (month ? "?month=" + month : ""));
@@ -164,32 +347,19 @@ async function load(month) {
 
 function render() {
   const d = state.data;
-  // accounts + cash
-  if (d.accounts.length) {
-    $("accounts").textContent = "> " + d.accounts.map(a => `${a.bank} ••${a.last4}`).join("  ");
-    $("cash").textContent = "₹" + money(d.accounts.reduce((s, a) => s + (a.balance || 0), 0), true);
-    const asOf = d.accounts.map(a => a.as_of).sort()[0];
-    $("asof").textContent = "as of " + new Date(asOf + "T00:00:00").toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric" }).toUpperCase().replaceAll(" ", "-");
-  } else {
-    $("accounts").textContent = "> no statements yet: run python main.py --once";
-  }
-  // sync
   const s = d.sync;
-  $("sync").innerHTML = `EMAILS ${s.ok} OK` + (s.failed ? ` · <span class="bad">${s.failed} FAILED</span>` : "") +
-    (s.skipped ? ` · ${s.skipped} SKIPPED` : "") + ` · LAST SYNC ${s.last ? s.last.slice(5, 16) : "—"}`;
+  $("syncinfo").innerHTML = `EMAILS ${s.ok} OK` + (s.failed ? ` · <span class="bad">${s.failed} FAILED</span>` : "") +
+    (s.skipped ? ` · ${s.skipped} SKIPPED` : "") + `<br>LAST SYNC ${s.last ? s.last.slice(5, 16) : "—"}`;
+  renderHeadline();
+  renderToolbar();
 
   const m = d.month;
-  const i = d.months.indexOf(state.month);
-  $("prev").disabled = i <= 0;
-  $("next").disabled = i < 0 || i >= d.months.length - 1;
-  $("latest").disabled = i === d.months.length - 1;
   if (!m) return;
-
-  const label = monthLabel(m.id);
-  $("period").textContent = label + " · INR";
+  const all = m.id === "all";
+  const label = all && d.months.length
+    ? `${monthLabel(d.months[0])} → ${monthLabel(d.months[d.months.length - 1])}` : monthLabel(m.id);
   $("flow-title").textContent = "1) CASH FLOW · " + label;
 
-  // cash flow
   const net = m.in - m.out;
   $("flow").innerHTML = `
     <span class="dim">IN</span><span class="v in">${money(m.in)}</span>
@@ -199,7 +369,6 @@ function render() {
   const total = m.in + m.out || 1;
   $("stack").innerHTML = `<span style="flex:${m.in / total};background:var(--green)"></span><span style="flex:${m.out / total};background:var(--red)"></span>`;
 
-  // balance trend (svg area)
   const b = m.balances;
   if (b.length) {
     const lo = Math.min(...b), hi = Math.max(...b), span = hi - lo || 1;
@@ -216,25 +385,55 @@ function render() {
       <span class="dim">END</span><span class="v">${money(b[b.length - 1])}</span>`;
   } else { $("trend").innerHTML = ""; $("trend-kv").innerHTML = ""; }
 
-  // where it went
-  $("tops").innerHTML = m.top.map(t => {
-    const share = m.out ? t.total / m.out : 0;
-    return `<div class="row"><span class="name">${esc(t.name)}</span><span class="out">${money(t.total)}</span>
-      <div class="bar"><span style="width:${Math.max(2, share * 100)}%"></span>${Math.round(share * 100)}% · ${t.times}x</div></div>`;
-  }).join("") || `<span class="dim">no money out this month</span>`;
-
   renderLedger();
+}
+
+function renderToolbar() {
+  const d = state.data, ms = d.months, all = state.month === "all";
+  const i = ms.indexOf(state.month);
+  $("month").innerHTML = (all ? `<option value="all">ALL TIME</option>` : "") +
+    ms.slice().reverse().map(m => `<option value="${m}">${monthLabel(m)}</option>`).join("");
+  $("month").value = state.month || "";
+  $("prev").disabled = all || i <= 0;
+  $("next").disabled = all || i < 0 || i >= ms.length - 1;
+  $("latest").disabled = !all && i === ms.length - 1;
+  $("all").classList.toggle("on", all);
+  $("all").disabled = !ms.length;
 }
 
 function renderLedger() {
   const m = state.data.month;
+  if (!m) return;
+  const all = m.id === "all";
   const f = $("filter").value.trim().toLowerCase();
-  const rows = m.ledger.filter(r => !f || String(r.payee).toLowerCase().includes(f));
-  $("ledger-title").textContent = `4) LEDGER · ${rows.length} ROWS`;
+  const { key, dir } = state.sort;
+  const val = {
+    date: r => r.date, payee: r => String(r.payee).toLowerCase(),
+    out: r => r.debit || null, in: r => r.credit || null, balance: r => r.balance,
+  }[key];
+  const rows = m.ledger
+    .map((r, i) => [r, i])  // i = original (newest-first) order, used to break ties
+    .filter(([r]) => !f || String(r.payee).toLowerCase().includes(f))
+    .sort(([a, i], [b, j]) => {
+      const x = val(a), y = val(b);
+      if (x === null && y !== null) return 1;   // empty OUT/IN cells always go last
+      if (y === null && x !== null) return -1;
+      if (x < y) return -dir;
+      if (x > y) return dir;
+      return i - j;
+    })
+    .map(([r]) => r);
+  document.querySelectorAll("#ledger-head th.sort").forEach(th => {
+    const on = th.dataset.sort === key;
+    th.classList.toggle("on", on);
+    th.querySelector(".arrow").textContent = on ? (dir === 1 ? "▲" : "▼") : "";
+  });
+  const out = rows.reduce((s, r) => s + (r.debit || 0), 0);
+  $("ledger-title").textContent = `3) LEDGER · ${rows.length} ROWS` + (f ? ` · OUT ₹${money(out)}` : "");
   $("rows").innerHTML = rows.map(r => {
     const key = [r.date, r.debit, r.credit, r.balance].join("|");
     const fresh = state.seen.size && !state.seen.has(key);
-    return `<tr class="${fresh ? "fresh" : ""}"><td>${dayLabel(r.date)}</td><td class="payee" title="${esc(r.payee)}">${esc(r.payee)}</td>
+    return `<tr class="${fresh ? "fresh" : ""}"><td>${dayLabel(r.date, all)}</td><td class="payee" title="${esc(r.payee)}">${esc(r.payee)}</td>
       <td class="r out">${r.debit ? "-" + money(r.debit, true) : ""}</td>
       <td class="r in">${r.credit ? money(r.credit, true) : ""}</td>
       <td class="r">${money(r.balance, true)}</td></tr>`;
@@ -243,8 +442,176 @@ function renderLedger() {
 }
 
 function go(step) {
+  if (!state.data || state.month === "all") return;
   const ms = state.data.months, i = ms.indexOf(state.month) + step;
   if (i >= 0 && i < ms.length) load(ms[i]);
+}
+
+// ============================ PORTFOLIO ============================
+
+async function loadPortfolio() {
+  try {
+    state.port = await (await fetch("/api/portfolio")).json();
+    state.stamp = state.port.stamp;  // our own gold edits shouldn't trigger "new data"
+    renderOverview(); renderInvest(); renderHeadline();
+  } catch { /* server stopped: the LIVE badge shows it */ }
+}
+
+function renderHeadline() {
+  const p = state.port;
+  if (state.view === "bank") {
+    $("hlabel").textContent = "CASH";
+    const d = state.data;
+    if (d && d.accounts.length) {
+      $("accounts").textContent = "> " + d.accounts.map(a => `${a.bank} ••${a.last4}`).join("  ");
+      $("cash").textContent = "₹" + money(d.accounts.reduce((s, a) => s + (a.balance || 0), 0), true);
+      $("asof").textContent = "as of " + fmtDate(d.accounts.map(a => a.as_of).sort()[0]);
+    } else {
+      $("accounts").textContent = "> no bank statements yet";
+      $("cash").textContent = "—"; $("asof").textContent = "";
+    }
+    return;
+  }
+  if (!p) return;
+  if (state.view === "overview") {
+    $("hlabel").textContent = "NET WORTH";
+    $("accounts").textContent = "> everything you own";
+    $("cash").textContent = "₹" + money(p.net_worth);
+    $("asof").textContent = "";
+  } else {
+    const total = p.holdings.reduce((s, h) => s + h.value, 0) + (p.gold.lots.length ? p.gold.value : 0);
+    $("hlabel").textContent = "INVESTMENTS";
+    $("accounts").textContent = p.cas ? `> ${p.cas.source} CAS` : "> no CAS yet";
+    $("cash").textContent = "₹" + money(total);
+    $("asof").textContent = p.cas ? "holdings as of " + fmtDate(p.cas.as_of) : "";
+  }
+}
+
+function renderOverview() {
+  const p = state.port;
+  $("nw").textContent = "₹" + money(p.net_worth);
+  const total = p.net_worth || 1;
+  const parts = p.parts.filter(x => x.value);
+  $("parts").innerHTML = parts.map(x => `<div class="row"><span><i style="display:inline-block;width:8px;height:8px;margin-right:8px;background:${color(x.label)}"></i>${x.label}</span>
+    <span class="v">₹${money(x.value)}</span><span class="p">${Math.round(x.value / total * 100)}%</span></div>`).join("")
+    || `<span class="dim">nothing yet: sync your bank and CAS, or add gold</span>`;
+  $("alloc").innerHTML = parts.map(x => `<span style="flex:${x.value};background:${color(x.label)}" title="${x.label}"></span>`).join("");
+  $("alloc-legend").innerHTML = parts.map(x => `<span><i style="background:${color(x.label)}"></i>${x.label}</span>`).join("");
+  const rows = p.cash.map(c => [`BANK ${c.label}`, fmtDate(c.as_of)]);
+  rows.push(["MUTUAL FUNDS / DEMAT", p.cas ? `${p.cas.source} · ${fmtDate(p.cas.as_of)}` : "no CAS yet"]);
+  const live = p.holdings.filter(h => h.live).map(h => h.price_date).sort().pop();
+  if (live) rows.push(["FUND PRICES (AMFI)", fmtDate(live)]);
+  const r = p.gold.rate;
+  rows.push(["GOLD RATE", r ? `${r.source === "IBJA" ? "IBJA" : "manual"} · ${fmtDate(r.as_of)}` : "not set: valued at what you paid"]);
+  $("sources").innerHTML = rows.map(([k, v]) => `<span class="dim">${esc(k)}</span><span class="v">${esc(v)}</span>`).join("");
+}
+
+function gainCell(cost, value) {
+  if (cost == null) return `<td class="r dim">—</td>`;
+  const g = value - cost, pct = cost ? (g / cost * 100).toFixed(1) : "0.0";
+  return `<td class="r ${g >= 0 ? "in" : "out"}">${g >= 0 ? "+" : ""}${money(g)} <span class="dim">${g >= 0 ? "+" : ""}${pct}%</span></td>`;
+}
+
+function renderInvest() {
+  const p = state.port, gold = p.gold;
+  const rows = p.holdings.map(h => `<tr><td class="name" title="${esc(h.name)}">${esc(h.name)}</td>
+    <td><span class="tag" style="color:${color(h.category)};border-color:${color(h.category)}">${h.category}</span></td>
+    <td class="r">${units(h.quantity)}</td><td class="r">${h.cost == null ? "—" : money(h.cost)}</td>
+    <td class="r">${money(h.value)}</td>${gainCell(h.cost, h.value)}
+    <td class="r ${h.live ? "" : "dim"}">${fmtDate(h.price_date)}${h.live ? "" : " (CAS)"}</td></tr>`);
+  if (gold.lots.length) rows.push(`<tr><td class="name">Gold</td>
+    <td><span class="tag" style="color:${color("GOLD")};border-color:${color("GOLD")}">GOLD</span></td>
+    <td class="r">${units(gold.grams)} g</td><td class="r">${money(gold.paid)}</td><td class="r">${money(gold.value)}</td>
+    ${gold.rate ? gainCell(gold.paid, gold.value) : `<td class="r dim">set a rate</td>`}
+    <td class="r ${gold.rate ? "" : "dim"}">${gold.rate ? fmtDate(gold.rate.as_of) : "—"}</td></tr>`);
+  const all = p.holdings.concat(gold.lots.length ? [{ cost: gold.paid, value: gold.value }] : []);
+  if (all.length) {
+    const v = all.reduce((s, h) => s + h.value, 0);
+    const known = all.filter(h => h.cost != null);
+    rows.push(`<tr class="total"><td>TOTAL</td><td></td><td></td>
+      <td class="r">${known.length ? money(known.reduce((s, h) => s + h.cost, 0)) : "—"}</td><td class="r">${money(v)}</td>
+      ${known.length === all.length ? gainCell(all.reduce((s, h) => s + h.cost, 0), v) : `<td></td>`}<td></td></tr>`);
+  }
+  $("hold-rows").innerHTML = rows.join("");
+  $("hold-table").hidden = !rows.length;
+  $("hold-empty").hidden = !!rows.length;
+  $("hold-empty").textContent = "No holdings yet. Once a CAS is in your Gmail, press SYNC. You can also add gold below.";
+  $("hold-title").textContent = `1) HOLDINGS · ${p.holdings.length + (gold.lots.length ? 1 : 0)}`;
+
+  $("gold-rows").innerHTML = gold.lots.map(g => `<tr><td>${fmtDate(g.bought_on)}</td><td class="r">${units(g.grams)}</td>
+    <td class="r">${money(g.paid, true)}</td><td class="r dim">${money(g.paid / Number(g.grams))}</td>
+    <td class="r">${gold.rate ? money(g.value) : "—"}</td>${gold.rate ? gainCell(g.paid, g.value) : `<td class="r dim">—</td>`}
+    <td class="dim">${esc(g.note)}</td>
+    <td class="r"><button class="x" data-del="${g.id}" title="delete">×</button></td></tr>`).join("")
+    || `<tr><td colspan="8" class="dim">no gold added yet. Add a purchase below.</td></tr>`;
+
+  const r = gold.rate, stale = r && r.purity !== gold.purity;
+  $("rate-info").innerHTML = !r ? "no rate yet"
+    : r.source === "IBJA"
+      ? `IBJA ${gold.purities[r.purity]} <b>₹${money(r.per_gram, true)}/g</b> · ${fmtDate(r.as_of)} ${r.session}`
+      : `YOUR RATE <b>₹${money(r.per_gram, true)}/g</b> · set ${fmtDate(r.as_of)}`;
+  $("purity").innerHTML = ["999", "916"].filter(k => gold.purities[k]).map(k =>
+    `<button data-purity="${k}" class="${k === gold.purity ? "on" : ""}" title="${k} purity">${gold.purities[k]}</button>`).join("");
+  $("gold-rate").hidden = !!(r && r.source === "IBJA" && !stale && !state.ibjaFailed);
+  const d = $("gold-add").elements.date;
+  if (!d.value) d.value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
+async function goldAction(action, body, done) {
+  const r = await postJSON("/api/gold/" + action, body);
+  if (r.status !== "ok") return toast("NOT SAVED · " + ((r.log || [""])[0]).toUpperCase(), true);
+  state.ibjaFailed = !!r.warning;
+  toast(r.warning ? r.warning.toUpperCase() : done, !!r.warning);
+  await loadPortfolio();
+}
+
+// ============================== VIEWS ==============================
+
+function setView(v) {
+  if (!VIEWS.includes(v)) v = "overview";
+  state.view = v;
+  for (const name of VIEWS) $("view-" + name).hidden = name !== v;
+  document.querySelectorAll(".menu button").forEach(b => b.classList.toggle("on", b.dataset.view === v));
+  if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v);
+  renderHeadline();
+}
+
+// ============================ SYNC / LOGIN ============================
+
+async function sync() {
+  const btn = $("sync");
+  if (btn.disabled) return;
+  btn.disabled = true; btn.classList.add("busy"); btn.firstChild.textContent = "SYNCING… ";
+  try {
+    const r = await post("/api/sync");
+    if (r.status === "login_needed") {
+      $("loginbar").hidden = false;
+      toast("GMAIL LOGIN NEEDED", true);
+      return;
+    }
+    if (r.status === "busy") { toast("ALREADY SYNCING"); return; }
+    $("loginbar").hidden = true;
+    $("loglines").textContent = (r.log || []).join("\n");
+    $("synclog").hidden = false;
+    if (r.status === "error") { toast("SYNC FAILED · SEE LOG BELOW", true); return; }
+    let msg = r.emails_new
+      ? `${r.emails_new} NEW EMAIL${r.emails_new > 1 ? "S" : ""} · ${r.txns_new} NEW TRANSACTION${r.txns_new === 1 ? "" : "S"}`
+      : "UP TO DATE · NO NEW STATEMENTS";
+    if (r.cas_new) msg += " · HOLDINGS UPDATED";
+    toast(r.emails_failed ? msg + ` · ${r.emails_failed} FAILED` : msg, !!r.emails_failed);
+    await load(state.month);
+    await loadPortfolio();
+  } catch (e) {
+    toast("SYNC FAILED · IS web.py RUNNING?", true);
+  } finally {
+    btn.disabled = false; btn.classList.remove("busy"); btn.firstChild.textContent = "SYNC GMAIL ";
+  }
+}
+
+async function login() {
+  const r = await post("/api/login");
+  if (r.url) location.href = r.url;            // Google, then back to this page
+  else toast("LOGIN FAILED · " + (r.log || [""])[0], true);
 }
 
 async function poll() {
@@ -254,26 +621,83 @@ async function poll() {
     if (stamp !== state.stamp) {
       const hadData = !!state.data;
       await load(state.month);
+      await loadPortfolio();
       if (!hadData && !state.data) return;  // still no database: no toast
-      $("toast").classList.add("show");
-      setTimeout(() => $("toast").classList.remove("show"), 2000);
+      toast("NEW DATA LOADED");
     }
   } catch { $("live").classList.add("stale"); }  // server stopped
 }
 
+// ============================ WIRING ============================
+
+document.querySelectorAll(".menu button").forEach(b => b.onclick = () => setView(b.dataset.view));
+$("sync").onclick = sync;
+$("login").onclick = login;
+$("logclose").onclick = () => { $("synclog").hidden = true; };
 $("prev").onclick = () => go(-1);
 $("next").onclick = () => go(1);
 $("latest").onclick = () => load(null);
+$("all").onclick = () => load(state.month === "all" ? null : "all");
+$("month").onchange = e => load(e.target.value);
 $("filter").oninput = renderLedger;
+$("ledger-head").onclick = e => {
+  const th = e.target.closest("th.sort");
+  if (!th) return;
+  const k = th.dataset.sort;
+  state.sort = state.sort.key === k ? { key: k, dir: -state.sort.dir } : { key: k, dir: SORT_DEFAULT[k] };
+  renderLedger();
+};
+
+$("gold-add").onsubmit = e => {
+  e.preventDefault();
+  goldAction("add", Object.fromEntries(new FormData(e.target)), "GOLD ADDED").then(() => { e.target.reset(); renderInvest(); });
+};
+$("gold-rate").onsubmit = e => {
+  e.preventDefault();
+  goldAction("rate", Object.fromEntries(new FormData(e.target)), "GOLD RATE SET").then(() => e.target.reset());
+};
+$("rate-refresh").onclick = () => goldAction("refresh", {}, "GOLD RATE UPDATED");
+$("purity").onclick = e => {
+  const k = e.target.dataset && e.target.dataset.purity;
+  if (k && k !== state.port.gold.purity) goldAction("purity", { purity: k }, "SWITCHED TO " + state.port.gold.purities[k]);
+};
+$("gold-rows").onclick = e => {
+  const id = e.target.dataset && e.target.dataset.del;
+  if (id && confirmDelete(e.target)) goldAction("delete", { id: Number(id) }, "DELETED");
+};
+// two-click delete instead of a browser confirm() popup
+function confirmDelete(btn) {
+  if (btn.dataset.armed) return true;
+  btn.dataset.armed = "1"; btn.textContent = "delete?"; btn.style.color = "var(--red)";
+  setTimeout(() => { delete btn.dataset.armed; btn.textContent = "×"; btn.style.color = ""; }, 3000);
+  return false;
+}
+
 document.addEventListener("keydown", e => {
   if (e.target === $("filter")) { if (e.key === "Escape") { $("filter").value = ""; renderLedger(); $("filter").blur(); } return; }
+  if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+  if (e.key === "1" || e.key === "2" || e.key === "3") setView(VIEWS[Number(e.key) - 1]);
+  if (e.key === "s" || e.key === "S") sync();
+  if (state.view !== "bank") return;
   if (e.key === "ArrowLeft") go(-1);
   if (e.key === "ArrowRight") go(1);
   if (e.key === "l" || e.key === "L") load(null);
+  if (e.key === "a" || e.key === "A") load(state.month === "all" ? null : "all");
   if (e.key === "/") { e.preventDefault(); $("filter").focus(); }
 });
+addEventListener("hashchange", () => setView(location.hash.slice(1)));
+// tell the server the window is closing (in app mode it then stops by itself)
+addEventListener("pagehide", () => navigator.sendBeacon("/api/bye"));
 
-load(null).then(() => setInterval(poll, POLL_MS));
+const params = new URLSearchParams(location.search);
+const startView = location.hash.slice(1) || "overview";
+history.replaceState(null, "", "/");
+setView(startView);
+Promise.all([load(null), loadPortfolio()]).then(() => {
+  setInterval(poll, POLL_MS);
+  if (params.get("login") === "ok") { toast("LOGGED IN · SYNCING"); sync(); }
+  if (params.get("login") === "failed") toast("LOGIN FAILED · " + (params.get("why") || ""), true);
+});
 </script>
 </body>
 </html>
