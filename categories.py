@@ -31,6 +31,8 @@ CATEGORIES = {
     "family":    ("Family & gifts", "spend", "users"),
     "other":     ("Other spending", "spend", "dots"),
     "income":    ("Income", "income", "income"),
+    "loan":      ("Loan received", "loan", "income"),
+    "repay":     ("Loan outflow", "loan", "transfer"),
     "invest":    ("Investment", "invest", "trend"),
     "transfer":  ("Own transfer", "transfer", "transfer"),
     "card":      ("Card bill", "transfer", "card"),
@@ -59,6 +61,44 @@ BUILTIN = [
     (r"BOOKMYSHOW|PVR|INOX|CINEPOLIS|DISTRICT|STEAM|PLAYSTATION", "out", "fun"),
 ]
 _BUILTIN = [(re.compile(p, re.I), d, c) for p, d, c in BUILTIN]
+
+# These run BEFORE the rules above, and match on the text with all spaces
+# removed, because the PDF parser splits names ("ALO K KUMAR", "Roppe n",
+# "Ebi xcash", "HDFC C redila") and the bank misspells them ("ALOK KUAMR GUPTA").
+SQUASHED = [
+    (r"CREDILA", "in", "loan"),              # education loan disbursements (20L, 15L, 14.55L)
+    (r"CREDILA", "out", "repay"),            # EMIs / interest paid to Credila
+    (r"EBIXCASH|^M2W", "out", "repay"),      # loan money sent abroad (forex / remittance)
+    (r"ALOKKU(MA|AM)RGUPT", "in", "income"),  # money from Alok
+    (r"ROPPEN|RAPIDO", "out", "transport"),  # Roppen Transportation = Rapido
+    (r"REVSWEEP|SWEEPFROM|TRFTOFD", None, "transfer"),  # money moving between savings and your own FD
+]
+_SQUASHED = [(re.compile(p, re.I), d, c) for p, d, c in SQUASHED]
+
+# Small debits to a person's name are almost all Rapido / Uber bike rides
+# (you pay the captain directly over UPI). Used only when nothing else matched,
+# so a real merchant rule or your own choice always wins.
+# Amounts are in paise, so ₹50 to ₹200.
+RIDE_MIN, RIDE_MAX = 2000, 20000
+_NOT_A_PERSON = re.compile(
+    r"LIMITED|\bLTD\b|PVT|PRIVATE|ENTERPRISE|STORE|MART|XEROX|MOBILES?|SERVICE|"
+    r"CENT(RE|ER)|TRADERS|ASSOCIATES|FOOD|TEA\b|BOOK|WALLET|GOOGLE|RAZORPAY|BHARATPE|"
+    r"NATURAL|PATANJALI|DIVISE|BHOOJA",
+    re.I,
+)
+# UPI ref hashes the bank glues onto the payee, and UPI handle suffixes.
+_UPI_HASH = re.compile(r"^(PTM|ICI|HDF|AXI|SBI|IBL)[0-9a-f]{20,}", re.I)
+_UPI_HANDLE = re.compile(r"paytm|okicici|okaxis|oksbi|okhdfcbank|ybl|postbank", re.I)
+
+
+def _has_name(payee):
+    """True if the payee has a real name in it, not just a phone number or a ref."""
+    s = _UPI_HANDLE.sub("", _UPI_HASH.sub("", payee or ""))
+    return sum(c.isalpha() for c in s) >= 3
+
+# Categories that only make sense for money coming in.
+_IN_ONLY = {"income", "loan"}
+
 
 
 def txn_key(t):
@@ -91,15 +131,25 @@ def payee_key(payee):
 def builtin(t, refunded_refs=frozenset()):
     """The obvious cases. Returns a category id or None."""
     amount = t["debit"] or t["credit"]
-    if amount <= 100:  # ₹1 or less: account verification pings, not real money
+    if amount <= 100:  # ₹1 or less (amounts are in paise): account verification pings, not real money
         return "ignore"
     if t["credit"] and t["ref"] and t["ref"] in refunded_refs:
         return "ignore"  # money coming back for an earlier debit with the same UPI ref
     text = f"{t['payee'] or ''} | {t['description'] or ''}"
+    squashed = re.sub(r"\s+", "", text)
     direction = "out" if t["debit"] else "in"
+    for rx, d, cat in _SQUASHED:
+        if (d is None or d == direction) and rx.search(squashed):
+            return cat
     for rx, d, cat in _BUILTIN:
         if (d is None or d == direction) and rx.search(text):
             return cat
+    payee = t["payee"] or ""
+    if (direction == "out" and RIDE_MIN <= amount <= RIDE_MAX and _has_name(payee)
+            and not _NOT_A_PERSON.search(re.sub(r"\s+", "", payee))):
+        return "transport"
+    if direction == "in":
+        return "income"  # anything coming in that no rule above claimed
     return None
 
 
@@ -113,7 +163,7 @@ def classify(t, user, refunded_refs=frozenset()):
         # a payee rule only applies in the direction it makes sense:
         # "Swiggy = food" shouldn't turn a Swiggy refund into spending
         kind = CATEGORIES[rule][1]
-        if (kind == "income") == bool(t["credit"]) or kind in ("transfer", "ignore"):
+        if (rule in _IN_ONLY) == bool(t["credit"]) or kind in ("transfer", "ignore"):
             return rule, "you"
     cat = builtin(t, refunded_refs)
     return (cat, "auto") if cat else (None, None)

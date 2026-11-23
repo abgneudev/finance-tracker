@@ -99,7 +99,7 @@ def categorized_ledger(rows, refunded):
 
 def cash_split(ledger):
     """Real money flows, by kind: what you earned, spent, saved and just moved."""
-    kinds = {"income": 0, "spend": 0, "invest": 0, "transfer": 0, "ignore": 0}
+    kinds = {"income": 0, "spend": 0, "invest": 0, "transfer": 0, "ignore": 0, "loan": 0}
     unsorted_out = unsorted_in = review = 0
     by_cat = {}
     for t in ledger:
