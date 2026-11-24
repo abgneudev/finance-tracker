@@ -3,6 +3,8 @@
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# the app's modules live at the repo root for now; tests/ holds shared fakes
+pythonpath = [".", "tests"]
 addopts = "-ra"
 
 [tool.ruff]
