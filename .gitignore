@@ -1,5 +1,33 @@
-.venv/
+# --- secrets ---
 .env
+.env.*
+!.env.example
 credentials/
+client_secret*.json
+token*.json
+
+# --- personal financial data, wherever it ends up ---
 data/
+*.pdf
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# --- Python / tooling ---
+.venv/
 __pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- editors ---
+.vscode/
+.idea/

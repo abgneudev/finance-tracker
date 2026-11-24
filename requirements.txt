@@ -1,4 +1,8 @@
-pdfplumber
-python-dotenv
-google-api-python-client
-google-auth-oauthlib
+# Packages the app imports directly, pinned to the versions it runs with today.
+# Install: pip install -r requirements.txt
+casparser==1.4.1
+google-api-python-client==2.202.0
+google-auth==2.63.1
+google-auth-oauthlib==1.5.0
+pdfplumber==0.11.11
+python-dotenv==1.2.4
