@@ -20,6 +20,7 @@ import db
 import gmail_client
 import investments as inv
 import main
+from finance_tracker.services import ingest
 import web
 from finance_tracker.web import app_mode, routes
 
@@ -358,9 +359,9 @@ def test_run_sync_reads_what_main_really_logs(isolated, monkeypatch):
                             lambda s, mid: {"id": mid, "date": "d", "subject": "Statement"})
         monkeypatch.setattr(gmail_client, "download_pdfs", lambda s, mid, dest: [Path("m1_a.pdf")])
         monkeypatch.setenv("STATEMENT_PASSWORD", "fake")
-        monkeypatch.setattr(main, "parse_statement", lambda path, pw: sample_statement())
-        monkeypatch.setattr(inv, "update_prices", lambda conn: 0)
-        monkeypatch.setattr(inv, "update_gold_rate", lambda: None)
+        monkeypatch.setattr(ingest, "parse_statement", lambda path, pw: sample_statement())
+        monkeypatch.setattr(ingest, "update_prices", lambda conn: 0)
+        monkeypatch.setattr(ingest, "update_gold_rate", lambda: None)
         conn = db.connect(isolated.db_path)
         inv.ensure_schema(conn)
         main.check_once(conn)

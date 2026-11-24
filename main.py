@@ -1,124 +1,23 @@
 """Poll Gmail for statements, then download, parse and save them.
 
-Two kinds of email:
-  - ICICI bank statements -> transactions (parsers.bank + db)
-  - CAS statements (CAMS/KFintech now, CDSL from December) -> investment holdings (investments)
-After every check it also refreshes fund prices (AMFI) and the gold rate (IBJA).
-
     python main.py           # check now, then every POLL_INTERVAL (Ctrl+C to stop)
     python main.py --once    # a single check, then exit (asks you to log in if needed)
+
+The code lives in finance_tracker.services.ingest (check_once and the
+handlers) and finance_tracker.cli.poll (the loop); this file stays as the
+entry point until step 15.
 """
-import argparse
-import logging
-import re
-import sys
-import time
-
-from finance_tracker import config
-import db
-from finance_tracker.gmail import client as gmail_client
-import investments
-from finance_tracker.parsers.bank import parse_statement
-from finance_tracker.storage.emails import is_done, record
-
-log = logging.getLogger("finance")
-
-DEFAULT_CAS_QUERY = config.DEFAULT_CAS_QUERY
-
-
-def parse_interval(text):
-    """'30s', '5m', '2h', '1d' -> seconds."""
-    m = re.fullmatch(r"\s*(\d+)\s*([smhd])\s*", text or "")
-    if not m:
-        raise ValueError(f"POLL_INTERVAL must look like 30s, 5m, 2h or 1d, got {text!r}")
-    return int(m.group(1)) * {"s": 1, "m": 60, "h": 3600, "d": 86400}[m.group(2)]
-
-
-def handle_bank_pdf(conn, path, message_id):
-    data = parse_statement(path, config.statement_password())
-    result = db.save_statement(conn, data, path, message_id)
-    if result is None:
-        log.info("  %s: statement already saved", path.name)
-    else:
-        _, new_txns, improved = result
-        log.info("  %s: %d new transactions, %d names improved", path.name, new_txns, improved)
-
-
-def handle_cas_pdf(conn, path, message_id):
-    data = investments.parse_cas(path, config.cas_passwords())
-    result = investments.save_cas(conn, data, path, message_id)
-    if result is None:
-        log.info("  %s: CAS already saved", path.name)
-    else:
-        log.info("  %s: %s CAS as of %s, %d holdings", path.name, data["source"],
-                 data["period_to"], result[1])
-
-
-def process_message(service, conn, message_id, handler):
-    summary = gmail_client.get_summary(service, message_id)
-    log.info("processing: %s", summary["subject"])
-    record(conn, summary, "processing")  # must exist before statements can point to it
-    try:
-        paths = gmail_client.download_pdfs(service, message_id, config.raw_pdf_dir())
-        if not paths:
-            record(conn, summary, "skipped", "no PDF attachment")
-            return
-        for path in paths:
-            handler(conn, path, message_id)
-        record(conn, summary, "ok")
-    except Exception as exc:  # one bad email must not stop the others
-        record(conn, summary, "failed", f"{type(exc).__name__}: {exc}")
-        log.exception("  failed, marked as failed (delete its processed_emails row to retry)")
-
-
-def check_once(conn):
-    # run by hand in a terminal: ask for login if needed; run unattended: just report it
-    service = gmail_client.get_service(interactive=sys.stdin.isatty())
-    searches = [
-        ("statement", gmail_client.DEFAULT_QUERY, handle_bank_pdf),
-        ("CAS", config.cas_query(), handle_cas_pdf),
-    ]
-    for label, query, handler in searches:
-        ids = gmail_client.search(service, query, max_results=config.GMAIL_MAX_RESULTS)
-        new = [i for i in ids if not is_done(conn, i)]
-        log.info("found %d %s emails, %d new", len(ids), label, len(new))
-        for message_id in reversed(new):  # oldest first
-            process_message(service, conn, message_id, handler)
-
-    try:
-        log.info("fund prices updated: %d fund(s)", investments.update_prices(conn))
-    except Exception as exc:  # AMFI down or offline: the CAS values are used meanwhile
-        log.warning("couldn't fetch fund prices: %s", exc)
-    try:
-        rate = investments.update_gold_rate()
-        if rate:
-            log.info("gold rate updated: IBJA %s, %s %s", rate["purity"], rate["as_of"], rate["session"])
-    except Exception as exc:  # IBJA down: the last known rate is kept
-        log.warning("couldn't fetch the gold rate: %s", exc)
-
-
-def main():
-    config.load_env()
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--once", action="store_true", help="check once and exit")
-    args = ap.parse_args()
-
-    interval_text = config.poll_interval()
-    interval = parse_interval(interval_text)
-    conn = db.connect(config.db_path())
-    investments.ensure_schema(conn)
-
-    while True:
-        try:
-            check_once(conn)
-        except Exception:  # Gmail down, no internet, login expired...
-            log.exception("check failed, will try again next time")
-        if args.once:
-            break
-        log.info("next check in %s", interval_text)
-        time.sleep(interval)
-
+from finance_tracker.cli.poll import main, parse_interval  # noqa: F401
+from finance_tracker.config import DEFAULT_CAS_QUERY  # noqa: F401
+from finance_tracker.services.ingest import (  # noqa: F401
+    check_once,
+    handle_bank_pdf,
+    handle_cas_pdf,
+    is_done,
+    parse_statement,
+    process_message,
+    record,
+)
 
 if __name__ == "__main__":
     main()

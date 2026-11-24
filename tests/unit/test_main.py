@@ -15,6 +15,8 @@ import gmail_client
 from finance_tracker import config
 import investments
 import main
+from finance_tracker.cli import poll
+from finance_tracker.services import ingest
 from fakes import sample_cas, sample_statement
 
 SUMMARY = {"id": "msg-1", "date": "Fri, 01 Mar 2024 10:00:00 +0530", "subject": "Your statement"}
@@ -79,7 +81,7 @@ def test_record_and_is_done(conn):
 def test_handle_bank_pdf_logs(conn, logs, monkeypatch):
     seen = []
     monkeypatch.setenv("STATEMENT_PASSWORD", "fake-password")
-    monkeypatch.setattr(main, "parse_statement",
+    monkeypatch.setattr(ingest, "parse_statement",
                         lambda path, pw: seen.append((path, pw)) or sample_statement())
     main.record(conn, SUMMARY, "processing")
     path = Path("raw/msg-1_Statement.pdf")
@@ -95,7 +97,7 @@ def test_handle_bank_pdf_logs(conn, logs, monkeypatch):
 def test_handle_cas_pdf_logs(conn, logs, monkeypatch):
     seen = []
     monkeypatch.setenv("CAS_PASSWORD", "cas-pw")
-    monkeypatch.setattr(investments, "parse_cas",
+    monkeypatch.setattr(ingest, "parse_cas",
                         lambda path, pws: seen.append((path, pws)) or sample_cas())
     main.record(conn, SUMMARY, "processing")
     main.handle_cas_pdf(conn, Path("raw/msg-1_CAS.pdf"), "msg-1")
@@ -186,10 +188,10 @@ def fake_check(monkeypatch):
         return state["gold"]
 
     monkeypatch.setattr(gmail_client, "search", search)
-    monkeypatch.setattr(main, "process_message",
+    monkeypatch.setattr(ingest, "process_message",
                         lambda svc, conn, mid, handler: state["processed"].append((mid, handler.__name__)))
-    monkeypatch.setattr(investments, "update_prices", update_prices)
-    monkeypatch.setattr(investments, "update_gold_rate", update_gold_rate)
+    monkeypatch.setattr(ingest, "update_prices", update_prices)
+    monkeypatch.setattr(ingest, "update_gold_rate", update_gold_rate)
     return state
 
 
@@ -246,8 +248,8 @@ def test_main_once_creates_db_and_survives_failure(isolated, logs, no_dotenv, mo
         raise RuntimeError("Gmail login needed: run `python gmail_client.py` once to log in")
 
     monkeypatch.setattr(sys, "argv", ["main.py", "--once"])
-    monkeypatch.setattr(main, "check_once", failing_check)
-    monkeypatch.setattr(main.time, "sleep", lambda s: pytest.fail("--once must not sleep"))
+    monkeypatch.setattr(poll, "check_once", failing_check)
+    monkeypatch.setattr(poll.time, "sleep", lambda s: pytest.fail("--once must not sleep"))
     main.main()
     assert len(calls) == 1
     assert "check failed, will try again next time" in messages(logs)
@@ -268,8 +270,8 @@ def test_main_loop_sleeps_poll_interval(isolated, logs, no_dotenv, monkeypatch):
         raise StopLoop
 
     monkeypatch.setattr(sys, "argv", ["main.py"])
-    monkeypatch.setattr(main, "check_once", lambda conn: None)
-    monkeypatch.setattr(main.time, "sleep", sleep)
+    monkeypatch.setattr(poll, "check_once", lambda conn: None)
+    monkeypatch.setattr(poll.time, "sleep", sleep)
     with pytest.raises(StopLoop):
         main.main()
     assert slept == [86400]  # POLL_INTERVAL defaults to 1d
@@ -279,7 +281,7 @@ def test_main_loop_sleeps_poll_interval(isolated, logs, no_dotenv, monkeypatch):
 def test_main_bad_interval_stops_before_anything(isolated, no_dotenv, monkeypatch):
     monkeypatch.setenv("POLL_INTERVAL", "often")
     monkeypatch.setattr(sys, "argv", ["main.py", "--once"])
-    monkeypatch.setattr(main, "check_once", lambda conn: pytest.fail("must not run"))
+    monkeypatch.setattr(poll, "check_once", lambda conn: pytest.fail("must not run"))
     with pytest.raises(ValueError):
         main.main()
 

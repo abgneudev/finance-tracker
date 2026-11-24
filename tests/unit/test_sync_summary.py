@@ -20,6 +20,7 @@ import db
 import gmail_client
 import investments
 import main
+from finance_tracker.services import ingest
 from finance_tracker import config
 from finance_tracker.services.sync import read_sync_output
 
@@ -177,8 +178,8 @@ def fake_gmail(monkeypatch):
                         lambda s, mid: {"id": mid, "date": "d", "subject": f"Email {mid}"})
     monkeypatch.setattr(gmail_client, "download_pdfs", lambda s, mid, dest: [Path(f"{mid}_a.pdf")])
     monkeypatch.setenv("STATEMENT_PASSWORD", "fake")
-    monkeypatch.setattr(investments, "update_prices", lambda conn: 2)
-    monkeypatch.setattr(investments, "update_gold_rate", lambda: None)
+    monkeypatch.setattr(ingest, "update_prices", lambda conn: 2)
+    monkeypatch.setattr(ingest, "update_gold_rate", lambda: None)
 
 
 def counts(out):
@@ -195,8 +196,8 @@ def run_check(db_path):
 
 
 def test_contract_success(isolated, main_log, fake_gmail, monkeypatch):
-    monkeypatch.setattr(main, "parse_statement", lambda path, pw: sample_statement())
-    monkeypatch.setattr(investments, "parse_cas", lambda path, pws: sample_cas())
+    monkeypatch.setattr(ingest, "parse_statement", lambda path, pw: sample_statement())
+    monkeypatch.setattr(ingest, "parse_cas", lambda path, pws: sample_cas())
     run_check(isolated.db_path)
     out = read_sync_output(main_log.getvalue(), 0)
     assert counts(out) == ("ok", 2, 4, 1, 0)
@@ -207,8 +208,8 @@ def test_contract_failed_email(isolated, main_log, fake_gmail, monkeypatch):
     def broken(path, pw):
         raise ValueError("balance mismatch at row 7")
 
-    monkeypatch.setattr(main, "parse_statement", broken)
-    monkeypatch.setattr(investments, "parse_cas", lambda path, pws: sample_cas())
+    monkeypatch.setattr(ingest, "parse_statement", broken)
+    monkeypatch.setattr(ingest, "parse_cas", lambda path, pws: sample_cas())
     run_check(isolated.db_path)
     out = read_sync_output(main_log.getvalue(), 0)
     assert counts(out) == ("ok", 2, 0, 1, 1)
