@@ -35,7 +35,7 @@ Every DB connection, PDF write and JSON write goes through one function each (fo
 11. DONE. Split web server: server.py, routes.py, guards.py, app_mode.py. C, D, plus app mode shuts itself down
 12. DONE. Ingest service + cli/poll.py. A, E
 13. DONE. Split index.html -> html, css, js in web/static/. D
-14. Dev scripts -> scripts/dev/
+14. DONE. Dev scripts -> scripts/dev/
 15. Entry points ft-poll, ft-web. Add Treasury.vbs to scripts/windows/ (ask me for it), point it at the new entry point, remove root wrappers. Update README.
 16. ruff format, own commit
 Steps 14-16 can run in one session.
@@ -52,5 +52,5 @@ Phase 2, security: app password (hashed), encrypted DB (SQLCipher), encrypted PD
 Phase 3, redesign: keep terminal theme, make it feel like a personal tool, not a dashboard.
 
 ## Progress
-Step 13 done (web/index.html -> src/finance_tracker/web/static/{index.html, style.css, app.js}, cut byte-exact; GET /static/<name> serves only config.STATIC_FILES; index.html is writable again).
-Next: steps 14-16
+Step 14 done (debug_parse.py, inspect_layout.py, inspect_pdf.py -> scripts/dev/; run as `python scripts/dev/<name>.py ...` from anywhere).
+Next: steps 15-16
