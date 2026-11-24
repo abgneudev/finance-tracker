@@ -32,7 +32,7 @@ Every DB connection, PDF write and JSON write goes through one function each (fo
 8. DONE. Split investments.py -> parsers/cas.py, storage/holdings.py, market/amfi.py, market/ibja.py, services/gold.py. A-D, plus add and delete a test gold lot
 9. DONE. Categorize service + category_rules.py. Move personal rules (names, lender, loan) to data/manual/ (gitignored). A-D, plus set and undo a category
 10. DONE. RISKY. Move cashflow, portfolio, sync out of web.py into services/. SYNC reads main.py log text: keep it word-for-word. A-E
-11. Split web server: server.py, routes.py, guards.py, app_mode.py. C, D, plus app mode shuts itself down
+11. DONE. Split web server: server.py, routes.py, guards.py, app_mode.py. C, D, plus app mode shuts itself down
 12. Ingest service + cli/poll.py. A, E
 13. Split index.html -> html, css, js in web/static/. D
 14. Dev scripts -> scripts/dev/
@@ -52,5 +52,5 @@ Phase 2, security: app password (hashed), encrypted DB (SQLCipher), encrypted PD
 Phase 3, redesign: keep terminal theme, make it feel like a personal tool, not a dashboard.
 
 ## Progress
-Step 10 done (services/cashflow, portfolio, sync, stamp; web.py keeps server + login; SYNC log text unchanged, locked by tests/unit/test_sync_summary.py).
-Next: step 11
+Step 11 done (finance_tracker/web: guards [PORT, Host/X-Treasury check], app_mode [ACTIVITY, SYNC_LOCK, watchdog], routes [Handler, Gmail login], server [main]; root web.py re-exports + calls server.main; test_web.py patches routes/app_mode instead of web).
+Next: step 12

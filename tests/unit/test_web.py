@@ -13,6 +13,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from fakes import sample_cas, sample_statement, statement, txn
 
 import categories as cats
 import db
@@ -20,7 +21,7 @@ import gmail_client
 import investments as inv
 import main
 import web
-from fakes import sample_cas, sample_statement, statement, txn
+from finance_tracker.web import app_mode, routes
 
 # ------------------------------------------------------------- test data
 
@@ -389,32 +390,32 @@ def test_refresh_prices_in_background(monkeypatch):
 def test_start_login_builds_google_link(monkeypatch):
     monkeypatch.setenv("GOOGLE_CLIENT_ID", "fake-client-id.apps.googleusercontent.com")
     monkeypatch.setenv("GOOGLE_CLIENT_SECRET", "fake-secret")
-    monkeypatch.setattr(web, "LOGIN", {})
+    monkeypatch.setattr(routes, "LOGIN", {})
     url = web.start_login()
     assert url.startswith("https://accounts.google.com/o/oauth2/auth?")
     for part in ("client_id=fake-client-id.apps.googleusercontent.com", "access_type=offline",
                  "prompt=consent", "gmail.readonly",
                  f"redirect_uri=http%3A%2F%2Flocalhost%3A{web.PORT}%2F"):
         assert part in url
-    assert "flow" in web.LOGIN
+    assert "flow" in routes.LOGIN
 
 
 def test_finish_login_saves_token(isolated, monkeypatch):
     seen = []
     flow = SimpleNamespace(fetch_token=lambda authorization_response: seen.append(authorization_response),
                            credentials=SimpleNamespace(to_json=lambda: '{"token": "fake"}'))
-    monkeypatch.setattr(web, "HERE", isolated.tmp)
-    monkeypatch.setattr(web, "LOGIN", {"flow": flow})
+    monkeypatch.setattr(routes, "HERE", isolated.tmp)
+    monkeypatch.setattr(routes, "LOGIN", {"flow": flow})
     web.finish_login("/?code=abc&scope=x")
     assert seen == [f"https://localhost:{web.PORT}/?code=abc&scope=x"]
     token = isolated.tmp / "credentials" / "token.json"
     assert token.read_text() == '{"token": "fake"}'
     assert (token.stat().st_mode & 0o777) == 0o600
-    assert web.LOGIN == {}
+    assert routes.LOGIN == {}
 
 
 def test_finish_login_without_flow(monkeypatch):
-    monkeypatch.setattr(web, "LOGIN", {})
+    monkeypatch.setattr(routes, "LOGIN", {})
     with pytest.raises(RuntimeError, match="no login in progress, press SYNC again"):
         web.finish_login("/?code=abc")
 
@@ -450,7 +451,7 @@ class FakeServer:
 
 def test_watchdog_stops_after_window_closed(clock, monkeypatch):
     now = clock["now"]
-    monkeypatch.setattr(web, "ACTIVITY", {"last": now, "bye": now - 9, "hold_until": 0})
+    monkeypatch.setattr(app_mode, "ACTIVITY", {"last": now, "bye": now - 9, "hold_until": 0})
     server = FakeServer()
     web.watchdog(server)
     assert server.stopped == 1
@@ -458,7 +459,7 @@ def test_watchdog_stops_after_window_closed(clock, monkeypatch):
 
 
 def test_watchdog_stops_when_idle(clock, monkeypatch):
-    monkeypatch.setattr(web, "ACTIVITY", {"last": clock["now"] - 299, "bye": None, "hold_until": 0})
+    monkeypatch.setattr(app_mode, "ACTIVITY", {"last": clock["now"] - 299, "bye": None, "hold_until": 0})
     server = FakeServer()
     web.watchdog(server)
     assert (server.stopped, clock["sleeps"]) == (1, 1)
@@ -466,7 +467,7 @@ def test_watchdog_stops_when_idle(clock, monkeypatch):
 
 def test_watchdog_waits_during_sync_and_login(clock, monkeypatch):
     now = clock["now"]
-    monkeypatch.setattr(web, "ACTIVITY", {"last": now - 1000, "bye": None, "hold_until": now + 5})
+    monkeypatch.setattr(app_mode, "ACTIVITY", {"last": now - 1000, "bye": None, "hold_until": now + 5})
     server = FakeServer()
     web.watchdog(server)
     assert clock["sleeps"] == 3  # held until the login window passed
@@ -487,8 +488,8 @@ def test_watchdog_waits_during_sync_and_login(clock, monkeypatch):
 
 @pytest.fixture
 def server(isolated, monkeypatch):
-    monkeypatch.setattr(web, "ACTIVITY", {"last": 0, "bye": None, "hold_until": 0})
-    monkeypatch.setattr(web, "LOGIN", {})
+    monkeypatch.setattr(app_mode, "ACTIVITY", {"last": 0, "bye": None, "hold_until": 0})
+    monkeypatch.setattr(routes, "LOGIN", {})
     srv = ThreadingHTTPServer(("127.0.0.1", 0), web.Handler)
     thread = threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
     thread.start()
@@ -569,12 +570,12 @@ def test_http_stamp_and_portfolio(server, isolated):
 
 def test_http_activity_tracking(server):
     call(server, "GET", "/api/stamp")
-    assert web.ACTIVITY["last"] > 0 and web.ACTIVITY["bye"] is None
+    assert app_mode.ACTIVITY["last"] > 0 and app_mode.ACTIVITY["bye"] is None
     status, _, body = call(server, "POST", "/api/bye")  # no custom header needed
     assert (status, body) == (204, b"")
-    assert web.ACTIVITY["bye"] is not None
+    assert app_mode.ACTIVITY["bye"] is not None
     call(server, "GET", "/api/stamp")
-    assert web.ACTIVITY["bye"] is None
+    assert app_mode.ACTIVITY["bye"] is None
 
 
 def test_http_category(server, isolated):
@@ -610,7 +611,7 @@ def test_http_unexpected_post_error_is_500(server, monkeypatch):
     def broken(action, body):
         raise RuntimeError("disk full")
 
-    monkeypatch.setattr(web, "gold_action", broken)
+    monkeypatch.setattr(routes, "gold_action", broken)
     status, _, body = post(server, "/api/gold/add", {})
     assert (status, json.loads(body)) == (500, {"status": "error", "log": ["RuntimeError: disk full"]})
 
@@ -621,14 +622,14 @@ def test_http_unexpected_get_error_drops_connection(server, monkeypatch):
     def broken():
         raise RuntimeError("boom")
 
-    monkeypatch.setattr(web, "portfolio", broken)
+    monkeypatch.setattr(routes, "portfolio", broken)
     monkeypatch.setattr(ThreadingHTTPServer, "handle_error", lambda self, request, address: None)
     with pytest.raises((http.client.RemoteDisconnected, ConnectionError)):
         call(server, "GET", "/api/portfolio")
 
 
 def test_http_sync(server, monkeypatch):
-    monkeypatch.setattr(web, "run_sync", lambda: {"status": "ok", "emails_new": 0})
+    monkeypatch.setattr(routes, "run_sync", lambda: {"status": "ok", "emails_new": 0})
     assert json.loads(post(server, "/api/sync")[2]) == {"status": "ok", "emails_new": 0}
     web.SYNC_LOCK.acquire()
     try:
@@ -638,16 +639,16 @@ def test_http_sync(server, monkeypatch):
 
 
 def test_http_login_start(server, monkeypatch):
-    monkeypatch.setattr(web, "start_login", lambda: "https://accounts.example/auth")
+    monkeypatch.setattr(routes, "start_login", lambda: "https://accounts.example/auth")
     before = time.time()
     assert json.loads(post(server, "/api/login")[2]) == {"url": "https://accounts.example/auth"}
-    assert web.ACTIVITY["hold_until"] >= before + 300
+    assert app_mode.ACTIVITY["hold_until"] >= before + 300
 
 
 def test_http_login_return(server, monkeypatch):
     status, headers, _ = call(server, "GET", "/?code=abc")
     assert status == 302
     assert headers["location"] == "/?login=failed&why=no login in progress press SYNC again"
-    monkeypatch.setattr(web, "finish_login", lambda path: None)
+    monkeypatch.setattr(routes, "finish_login", lambda path: None)
     status, headers, _ = call(server, "GET", "/?code=abc")
     assert (status, headers["location"]) == (302, "/?login=ok")
