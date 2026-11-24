@@ -1,7 +1,8 @@
 """Characterization tests for main.py (the Gmail poller).
 
-The exact log lines matter: web.py's SYNC button reads them back with regexes
-(see test_web.py::test_run_sync_*). Keep both sides in step.
+The exact log lines matter: the SYNC button reads them back with regexes
+(services/sync.py; see test_sync_summary.py and test_web.py::test_run_sync_*).
+Keep both sides in step.
 """
 import logging
 import sys

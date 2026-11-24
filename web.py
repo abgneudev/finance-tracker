@@ -9,20 +9,18 @@ writes is the SYNC button, which runs `python main.py --once` for you.
 """
 import json
 import re
-import subprocess
 import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
-from decimal import Decimal
 from urllib.parse import parse_qs, urlparse
 
 import categories as cats
 from finance_tracker import config
-from finance_tracker.convert import paise
-import investments as inv
-import queries as q
+from finance_tracker.services.cashflow import cash_split, categorized_ledger, summary  # noqa: F401
+from finance_tracker.services.portfolio import category, gold_action, portfolio  # noqa: F401
+from finance_tracker.services.stamp import db_path, db_stamp
+from finance_tracker.services.sync import refresh_prices_in_background, run_sync
 
 HERE = config.PROJECT_ROOT
 PAGE = config.PAGE_FILE
@@ -34,216 +32,6 @@ LOGIN = {}                     # the Google login in progress, between the two r
 IDLE_LIMIT = config.APP_IDLE_LIMIT  # minimised windows poll slowly
 BYE_GRACE = config.APP_BYE_GRACE
 ACTIVITY = {"last": time.time(), "bye": None, "hold_until": 0}
-LOG_LINE = re.compile(r"^\S+ \S+ (INFO|WARNING|ERROR) (.*)$")
-
-
-def db_path():
-    return Path(config.db_path(default=config.DEFAULT_DB_PATH))
-
-
-def db_stamp():
-    """Changes whenever the database file changes. The page polls this."""
-    p = db_path()
-    files = [p, p.with_name(p.name + "-wal"), inv.ASSETS_FILE, cats.CATEGORIES_FILE]
-    return "-".join(str(f.stat().st_mtime_ns) if f.exists() else "0" for f in files)
-
-
-def summary(month=None):
-    with q.connect(db_path()) as conn:
-        months = q.months(conn)
-        accounts = q.accounts(conn)
-        ok, failed, skipped, last = q.sync_status(conn)
-        out = {
-            "stamp": db_stamp(),
-            "months": months,
-            "accounts": [
-                {"bank": b, "last4": l4, "balance": bal, "as_of": as_of}
-                for b, l4, bal, as_of in accounts
-            ],
-            "sync": {"ok": ok, "failed": failed, "skipped": skipped, "last": last},
-            "month": None,
-        }
-        if not months:
-            return out
-        if month != "all":
-            month = month if month in months else months[-1]
-        scope = None if month == "all" else month  # None = every transaction
-        primary = max(accounts, key=lambda a: a[2] or 0)[1] if accounts else None
-        money_in, money_out, count = q.flow(conn, scope)
-        ledger = categorized_ledger(q.ledger(conn, scope), q.refunded_refs(conn))
-        out["month"] = {
-            "id": month,
-            "in": money_in,
-            "out": money_out,
-            "count": count,
-            "balances": q.daily_balances(conn, scope, primary) if primary else [],
-            "ledger": ledger,
-            **cash_split(ledger),
-        }
-        out["categories"] = cats.catalogue()
-        return out
-
-
-def categorized_ledger(rows, refunded):
-    user = cats.load_user()
-    out = []
-    for d, payee, dr, cr, bal, acct, ref, desc in rows:
-        t = {"date": d, "payee": payee, "debit": dr, "credit": cr, "balance": bal,
-             "account": acct, "ref": ref, "description": desc}
-        cat, source = cats.classify(t, user, refunded)
-        out.append({"date": d, "payee": payee, "debit": dr, "credit": cr, "balance": bal,
-                    "key": cats.txn_key(t), "category": cat, "source": source})
-    return out
-
-
-def cash_split(ledger):
-    """Real money flows, by kind: what you earned, spent, saved and just moved."""
-    kinds = {"income": 0, "spend": 0, "invest": 0, "transfer": 0, "ignore": 0, "loan": 0}
-    unsorted_out = unsorted_in = review = 0
-    by_cat = {}
-    for t in ledger:
-        if t["category"] is None:
-            review += 1
-            unsorted_out += t["debit"]
-            unsorted_in += t["credit"]
-            continue
-        kind = cats.CATEGORIES[t["category"]][1]
-        if kind == "income":
-            kinds["income"] += t["credit"] - t["debit"]
-        else:
-            kinds[kind] += t["debit"] - t["credit"]
-        if kind == "spend":
-            by_cat[t["category"]] = by_cat.get(t["category"], 0) + t["debit"] - t["credit"]
-    return {
-        "split": dict(kinds, unsorted_out=unsorted_out, unsorted_in=unsorted_in),
-        "by_cat": [{"id": k, "total": v} for k, v in sorted(by_cat.items(), key=lambda kv: -kv[1])],
-        "review": review,
-    }
-
-
-# ---------- portfolio: overview + investments ----------
-
-def category(kind, fund_type, name):
-    if kind == "equity":
-        return "STOCKS"
-    if kind == "bond":
-        return "BONDS"
-    if "liquid" in (name or "").lower():
-        return "LIQUID"
-    return (fund_type or "OTHER").upper()
-
-
-def portfolio():
-    """Everything the Overview and Investments screens need, in paise."""
-    holdings, cas = [], None
-    accounts = []
-    try:
-        with q.connect(db_path()) as conn:
-            accounts = q.accounts(conn)
-            cas, rows = q.latest_holdings(conn)
-    except FileNotFoundError:
-        rows = []
-    for kind, name, ftype, qty, cost, price, price_date, value, amfi, nav, nav_date in rows:
-        if nav:  # a newer daily price than the statement: revalue with it
-            value = paise(Decimal(qty) * Decimal(nav))
-            price, price_date = nav, nav_date
-        holdings.append({
-            "kind": kind, "name": name, "category": category(kind, ftype, name),
-            "quantity": qty, "cost": cost, "value": value,
-            "price": price, "price_date": price_date, "live": bool(nav),
-        })
-
-    assets = inv.load_assets()
-    lots = assets.get("gold_lots", [])
-    rate = assets.get("gold_rate")
-    grams = sum((Decimal(l["grams"]) for l in lots), Decimal(0))
-    gold_paid = sum(g["paid"] for g in lots)
-    gold_value = int((Decimal(grams) * rate["per_gram"]).quantize(Decimal(1))) if rate else gold_paid
-    per_lot = []
-    for g in lots:
-        v = int((Decimal(g["grams"]) * rate["per_gram"]).quantize(Decimal(1))) if rate else g["paid"]
-        per_lot.append(dict(g, value=v))
-    gold = {"lots": per_lot, "grams": str(grams), "paid": gold_paid, "value": gold_value, "rate": rate,
-            "purity": assets.get("gold_purity", "999"), "purities": inv.GOLD_PURITIES}
-
-    cash = [{"label": f"{b} ••{l4}", "value": bal or 0, "as_of": as_of} for b, l4, bal, as_of in accounts]
-    by_cat = {}
-    for h in holdings:
-        by_cat[h["category"]] = by_cat.get(h["category"], 0) + h["value"]
-    if lots:
-        by_cat["GOLD"] = gold_value
-    parts = [{"label": "BANK", "value": sum(c["value"] for c in cash)}] + \
-            [{"label": k, "value": v} for k, v in sorted(by_cat.items(), key=lambda kv: -kv[1])]
-    return {
-        "stamp": db_stamp(),
-        "net_worth": sum(p["value"] for p in parts),
-        "parts": parts,
-        "cash": cash,
-        "cas": cas,
-        "holdings": holdings,
-        "gold": gold,
-    }
-
-
-def gold_action(action, body):
-    """Returns an optional warning for the page (e.g. IBJA unreachable)."""
-    if action == "add":
-        inv.add_gold(body["date"], body["grams"], body["paid"], body.get("note", ""))
-        if inv.load_assets().get("gold_rate"):
-            return None
-        action = "refresh"  # first gold: fetch a rate straight away
-    if action == "delete":
-        inv.delete_gold(body["id"])
-        return None
-    if action == "rate":
-        inv.set_gold_rate(body["rate"])
-        return None
-    if action == "purity":
-        inv.set_gold_purity(str(body["purity"]))
-        action = "refresh"
-    if action == "refresh":
-        try:
-            inv.update_gold_rate(force=True)
-        except Exception as exc:
-            return f"couldn't reach IBJA ({type(exc).__name__}). Set a rate yourself below."
-        return None
-    raise ValueError("unknown gold action")
-
-
-def refresh_prices_in_background():
-    """On startup, fetch today's fund prices (quietly, in its own process)."""
-    subprocess.Popen(
-        [sys.executable, str(HERE / "investments.py"), "--prices"], cwd=HERE,
-        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
-
-
-# ---------- sync: run main.py --once ----------
-
-def run_sync():
-    """Run the pipeline in its own process and summarise what it printed.
-
-    stdin is closed, so main.py runs non-interactively: if the Gmail login
-    has expired it reports that instead of waiting for input.
-    """
-    proc = subprocess.run(
-        [sys.executable, str(HERE / "main.py"), "--once"],
-        cwd=HERE, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=config.SYNC_TIMEOUT,
-    )
-    out = proc.stdout + proc.stderr
-    if "Gmail login needed" in out:
-        return {"status": "login_needed"}
-    lines = [m.group(2).strip() for m in map(LOG_LINE.match, out.splitlines()) if m]
-    found = re.findall(r"found \d+ \w+ emails, (\d+) new", out)
-    failed = proc.returncode != 0 or "check failed" in out
-    return {
-        "status": "error" if failed else "ok",
-        "emails_new": sum(int(n) for n in found),
-        "cas_new": len(re.findall(r"CAS as of", out)),
-        "txns_new": sum(int(n) for n in re.findall(r"(\d+) new transactions", out)),
-        "emails_failed": out.count("marked as failed"),
-        "log": lines or out.strip().splitlines()[-5:],
-    }
 
 
 # ---------- Gmail login in the browser ----------

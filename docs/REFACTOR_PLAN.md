@@ -31,7 +31,7 @@ Every DB connection, PDF write and JSON write goes through one function each (fo
 7. DONE. Gmail package (gmail/auth.py, gmail/client.py; root gmail_client.py and google_auth.py are wrappers). A, E
 8. DONE. Split investments.py -> parsers/cas.py, storage/holdings.py, market/amfi.py, market/ibja.py, services/gold.py. A-D, plus add and delete a test gold lot
 9. DONE. Categorize service + category_rules.py. Move personal rules (names, lender, loan) to data/manual/ (gitignored). A-D, plus set and undo a category
-10. RISKY. Move cashflow, portfolio, sync out of web.py into services/. SYNC reads main.py log text: keep it word-for-word. A-E
+10. DONE. RISKY. Move cashflow, portfolio, sync out of web.py into services/. SYNC reads main.py log text: keep it word-for-word. A-E
 11. Split web server: server.py, routes.py, guards.py, app_mode.py. C, D, plus app mode shuts itself down
 12. Ingest service + cli/poll.py. A, E
 13. Split index.html -> html, css, js in web/static/. D
@@ -52,5 +52,5 @@ Phase 2, security: app password (hashed), encrypted DB (SQLCipher), encrypted PD
 Phase 3, redesign: keep terminal theme, make it feel like a personal tool, not a dashboard.
 
 ## Progress
-Step 9 done (categorize service + category_rules; personal rules in data/manual/category_rules.json).
-Next: step 10
+Step 10 done (services/cashflow, portfolio, sync, stamp; web.py keeps server + login; SYNC log text unchanged, locked by tests/unit/test_sync_summary.py).
+Next: step 11
