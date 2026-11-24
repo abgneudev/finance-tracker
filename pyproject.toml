@@ -11,6 +11,9 @@ requires-python = ">=3.12"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+"finance_tracker.storage" = ["*.sql"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # root modules (main, web, db, ...) still live at the repo root; finance_tracker is installed

@@ -19,7 +19,9 @@ from dotenv import load_dotenv
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]  # src/finance_tracker/config.py -> project folder
 ENV_FILE = PROJECT_ROOT / ".env"
-SCHEMA_FILE = PROJECT_ROOT / "schema.sql"
+STORAGE_DIR = PROJECT_ROOT / "src" / "finance_tracker" / "storage"
+SCHEMA_FILE = STORAGE_DIR / "schema.sql"
+HOLDINGS_SCHEMA_FILE = STORAGE_DIR / "holdings_schema.sql"
 PAGE_FILE = PROJECT_ROOT / "web" / "index.html"
 
 # Data you typed in yourself. It can't be rebuilt from PDFs, so it's kept
