@@ -8,7 +8,7 @@ import sqlite3
 import sys
 from pathlib import Path
 
-import config
+from finance_tracker import config
 
 SCHEMA_FILE = config.SCHEMA_FILE
 
@@ -87,7 +87,7 @@ def save_statement(conn, data, raw_pdf_path, message_id=None):
 
 
 if __name__ == "__main__":
-    from statement_parser import parse_statement
+    from finance_tracker.parsers.bank import parse_statement
 
     if len(sys.argv) != 2:
         sys.exit("usage: python db.py <path-to-pdf>")

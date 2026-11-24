@@ -1,8 +1,8 @@
 import re, sys, decimal, traceback
-import config
+from finance_tracker import config
 config.load_env()
-import convert
-import statement_parser as sp
+from finance_tracker import convert
+from finance_tracker.parsers import bank as sp
 
 mask = lambda s: re.sub(r"\d", "9", repr(s))[:300]
 Real = decimal.Decimal
@@ -22,7 +22,7 @@ try:
 except Exception:
     tb = sys.exc_info()[2]
     for frame, lineno in traceback.walk_tb(tb):
-        if any(n in frame.f_code.co_filename for n in ("statement_parser", "convert")):
+        if any(n in frame.f_code.co_filename for n in ("parsers/bank", "convert")):
             print(f"\n{frame.f_code.co_name}() line {lineno}")
             for name, val in frame.f_locals.items():
                 if name not in ("pdf", "page", "self") and not callable(val):

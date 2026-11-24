@@ -1,9 +1,19 @@
-# Tool settings only for now. The [project] / [build-system] tables (making
-# this an installable package) are added when the src/ package exists.
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "finance-tracker"
+version = "0.0.0"
+requires-python = ">=3.12"
+# runtime dependencies stay in requirements.txt for now
+
+[tool.setuptools.packages.find]
+where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# the app's modules live at the repo root for now; tests/ holds shared fakes
+# root modules (main, web, db, ...) still live at the repo root; finance_tracker is installed
 pythonpath = [".", "tests"]
 addopts = "-ra"
 

@@ -5,7 +5,7 @@ from collections import Counter
 
 import pdfplumber
 
-import config
+from finance_tracker import config
 
 KEEP = {
     "s", "no", "no.", "sr", "sl", "date", "value", "txn", "transaction", "tran", "posted",

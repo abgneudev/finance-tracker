@@ -11,7 +11,7 @@ from pathlib import Path
 
 from googleapiclient.discovery import build
 
-import config
+from finance_tracker import config
 import google_auth
 
 SCOPES = google_auth.SCOPES   # read-only, nothing else

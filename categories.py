@@ -16,7 +16,7 @@ import json
 import re
 from pathlib import Path
 
-import config
+from finance_tracker import config
 from db import txn_identity
 from files import write_json
 

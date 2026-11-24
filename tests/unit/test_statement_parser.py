@@ -3,7 +3,7 @@ from contextlib import contextmanager
 
 import pytest
 
-import statement_parser as sp
+from finance_tracker.parsers import bank as sp
 from fakes import FAKE_TXN_ID
 
 # ------------------------------------------------------------ small helpers

@@ -19,8 +19,8 @@ from decimal import Decimal
 from urllib.parse import parse_qs, urlparse
 
 import categories as cats
-import config
-from convert import paise
+from finance_tracker import config
+from finance_tracker.convert import paise
 import investments as inv
 import queries as q
 

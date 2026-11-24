@@ -26,7 +26,7 @@ Every DB connection, PDF write and JSON write goes through one function each (fo
 2. Characterization tests (240). DONE 3d9dd63
 3. Central config.py. DONE b1f7b05
 4. Remove duplication: one OAuth/token module, one JSON writer, one money/date helper, one txn-key function. DONE 5c8dd99
-5. Create package src/finance_tracker (pip install -e .), move parser and money helpers. Root main.py and web.py stay as thin wrappers. A-D
+5. DONE (config.py, convert.py, parsers/bank.py moved into the package). Create package src/finance_tracker (pip install -e .), move parser and money helpers. Root main.py and web.py stay as thin wrappers. A-D
 6. Storage layer: db.py, queries.py, schema files, processed_emails SQL from main.py -> storage/. A-E
 7. Gmail package. A, E
 8. Split investments.py -> parsers/cas.py, storage/holdings.py, market/amfi.py, market/ibja.py, services/gold.py. A-D, plus add and delete a test gold lot
@@ -52,4 +52,4 @@ Phase 2, security: app password (hashed), encrypted DB (SQLCipher), encrypted PD
 Phase 3, redesign: keep terminal theme, make it feel like a personal tool, not a dashboard.
 
 ## Progress
-Next: step 5
+Next: step 6

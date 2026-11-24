@@ -17,7 +17,7 @@ from dotenv import load_dotenv
 # ------------------------------------------------------------------ files
 # Anchored to the project folder, so they don't depend on where you run from.
 
-PROJECT_ROOT = Path(__file__).parent
+PROJECT_ROOT = Path(__file__).resolve().parents[2]  # src/finance_tracker/config.py -> project folder
 ENV_FILE = PROJECT_ROOT / ".env"
 SCHEMA_FILE = PROJECT_ROOT / "schema.sql"
 PAGE_FILE = PROJECT_ROOT / "web" / "index.html"

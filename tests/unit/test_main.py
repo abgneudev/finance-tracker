@@ -11,7 +11,7 @@ import pytest
 
 import db
 import gmail_client
-import config
+from finance_tracker import config
 import investments
 import main
 from fakes import sample_cas, sample_statement

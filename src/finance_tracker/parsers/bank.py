@@ -5,7 +5,7 @@ Handles two layouts:
   - "estatement":  the "Statement_<MON><YEAR>_..." PDF ICICI emails you
 
 Run on its own:
-    python statement_parser.py data/raw/<file>.pdf
+    python -m finance_tracker.parsers.bank data/raw/<file>.pdf
 """
 import json
 import re
@@ -13,8 +13,8 @@ import sys
 
 import pdfplumber
 
-import config
-from convert import to_iso, to_paise
+from finance_tracker import config
+from finance_tracker.convert import to_iso, to_paise
 
 # Column edges (x positions on the page), read from each PDF's header boxes.
 LAYOUTS = {
@@ -208,7 +208,7 @@ def parse_statement(path, password):
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
-        sys.exit("usage: python statement_parser.py <path-to-pdf>")
+        sys.exit("usage: python -m finance_tracker.parsers.bank <path-to-pdf>")
     config.load_env()
     data = parse_statement(sys.argv[1], config.statement_password())
     print(json.dumps(data, indent=2))

@@ -20,9 +20,9 @@ from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
-import config
-from convert import any_date_to_iso as _iso
-from convert import paise
+from finance_tracker import config
+from finance_tracker.convert import any_date_to_iso as _iso
+from finance_tracker.convert import paise
 from files import write_json
 
 SCHEMA = """

@@ -1,7 +1,7 @@
 """Poll Gmail for statements, then download, parse and save them.
 
 Two kinds of email:
-  - ICICI bank statements -> transactions (statement_parser + db)
+  - ICICI bank statements -> transactions (parsers.bank + db)
   - CAS statements (CAMS/KFintech now, CDSL from December) -> investment holdings (investments)
 After every check it also refreshes fund prices (AMFI) and the gold rate (IBJA).
 
@@ -14,11 +14,11 @@ import re
 import sys
 import time
 
-import config
+from finance_tracker import config
 import db
 import gmail_client
 import investments
-from statement_parser import parse_statement
+from finance_tracker.parsers.bank import parse_statement
 
 log = logging.getLogger("finance")
 

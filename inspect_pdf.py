@@ -1,5 +1,5 @@
 import re, sys, pdfplumber
-import config
+from finance_tracker import config
 
 config.load_env()
 path = sys.argv[1]
