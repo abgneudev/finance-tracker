@@ -332,8 +332,14 @@ def test_main_bad_interval_stops_before_anything(isolated, no_dotenv, monkeypatc
         poll.main()
 
 
-def test_main_requires_db_path(isolated, no_dotenv, monkeypatch):
+def test_main_without_db_path_uses_default(isolated, no_dotenv, monkeypatch, tmp_path):
+    # Changed (fix-later 2): a missing DB_PATH used to crash with a bare
+    # KeyError; now ft-poll uses data/finance.db, the same default as ft-web.
     monkeypatch.delenv("DB_PATH")
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(sys, "argv", ["main.py", "--once"])
-    with pytest.raises(KeyError, match="DB_PATH"):
-        poll.main()
+    seen = []
+    monkeypatch.setattr(poll, "check_once", seen.append)
+    poll.main()
+    assert len(seen) == 1
+    assert (tmp_path / "data" / "finance.db").exists()

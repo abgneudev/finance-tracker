@@ -34,7 +34,7 @@ def main():
 
     interval_text = config.poll_interval()
     interval = parse_interval(interval_text)
-    conn = connect(config.db_path())
+    conn = connect(config.db_path(default=config.DEFAULT_DB_PATH))  # same default as ft-web
     ensure_schema(conn)
 
     while True:
