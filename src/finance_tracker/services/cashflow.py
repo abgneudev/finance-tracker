@@ -19,6 +19,7 @@ def summary(month=None):
             ],
             "sync": {"ok": ok, "failed": failed, "skipped": skipped, "last": last},
             "month": None,
+            "categories": cats.catalogue(),
         }
         if not months:
             return out
@@ -37,7 +38,6 @@ def summary(month=None):
             "ledger": ledger,
             **cash_split(ledger),
         }
-        out["categories"] = cats.catalogue()
         return out
 
 

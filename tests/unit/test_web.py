@@ -226,7 +226,10 @@ def test_summary_empty_db(isolated):
         "accounts": [],
         "sync": {"ok": 0, "failed": 0, "skipped": 0, "last": None},
         "month": None,
-    }  # note: no "categories" key when there is no data
+        # Changed (fix-later 3): an empty DB used to have no "categories" key;
+        # now it is always there, so the page can rely on it.
+        "categories": cats.catalogue(),
+    }
 
 
 def test_summary_latest_month(isolated):
