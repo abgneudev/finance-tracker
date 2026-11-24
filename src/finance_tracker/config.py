@@ -22,7 +22,13 @@ ENV_FILE = PROJECT_ROOT / ".env"
 STORAGE_DIR = PROJECT_ROOT / "src" / "finance_tracker" / "storage"
 SCHEMA_FILE = STORAGE_DIR / "schema.sql"
 HOLDINGS_SCHEMA_FILE = STORAGE_DIR / "holdings_schema.sql"
-PAGE_FILE = PROJECT_ROOT / "web" / "index.html"
+STATIC_DIR = PROJECT_ROOT / "src" / "finance_tracker" / "web" / "static"
+PAGE_FILE = STATIC_DIR / "index.html"
+# the only files served under /static/, with their content types
+STATIC_FILES = {
+    "style.css": "text/css; charset=utf-8",
+    "app.js": "text/javascript; charset=utf-8",
+}
 
 # Data you typed in yourself. It can't be rebuilt from PDFs, so it's kept
 # out of the database. Never delete data/manual/.

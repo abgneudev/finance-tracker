@@ -108,6 +108,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.end_headers()
             elif url.path == "/":
                 self.send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+            elif url.path.startswith("/static/") and url.path[8:] in config.STATIC_FILES:
+                name = url.path[8:]  # a fixed list, so no path tricks can reach other files
+                self.send(200, (config.STATIC_DIR / name).read_bytes(), config.STATIC_FILES[name])
             elif url.path == "/api/portfolio":
                 self.send_json(portfolio())
             elif url.path == "/api/stamp":

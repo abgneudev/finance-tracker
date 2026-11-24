@@ -49,7 +49,7 @@ def fill_db(path):
 def test_server_settings():
     assert web.ALLOWED_HOSTS == {f"localhost:{web.PORT}", f"127.0.0.1:{web.PORT}"}
     assert (web.IDLE_LIMIT, web.BYE_GRACE) == (300, 10)
-    assert web.PAGE == Path(web.__file__).parent / "web" / "index.html"
+    assert web.PAGE == Path(web.__file__).parent / "src" / "finance_tracker" / "web" / "static" / "index.html"
 
 
 def test_db_path_default(monkeypatch):
@@ -523,6 +523,32 @@ def test_http_page(server):
     assert headers["cache-control"] == "no-store"
     assert body == web.PAGE.read_bytes()
     assert call(server, "GET", "/", host=f"localhost:{web.PORT}")[0] == 200
+
+
+def test_page_links_its_css_and_js():
+    page = web.PAGE.read_text()
+    assert '<link rel="stylesheet" href="/static/style.css">' in page
+    assert '<script src="/static/app.js"></script>' in page
+    assert "<style>" not in page and "<script>" not in page
+
+
+@pytest.mark.parametrize("name, ctype", [("style.css", "text/css; charset=utf-8"),
+                                         ("app.js", "text/javascript; charset=utf-8")])
+def test_http_static_file(server, name, ctype):
+    status, headers, body = call(server, "GET", "/static/" + name)
+    assert (status, headers["content-type"], headers["cache-control"]) == (200, ctype, "no-store")
+    assert body == (web.PAGE.parent / name).read_bytes()
+
+
+@pytest.mark.parametrize("path", ["/static/index.html", "/static/", "/static/../config.py",
+                                  "/static/%2e%2e/config.py", "/static/nope.js"])
+def test_http_static_other_paths_not_found(server, path):
+    assert call(server, "GET", path)[:1] == (404,)
+
+
+def test_http_static_wrong_host_is_forbidden(server):
+    status, _, body = call(server, "GET", "/static/app.js", host="evil.example")
+    assert (status, body) == (403, b"forbidden")
 
 
 @pytest.mark.parametrize("method, path", [("GET", "/"), ("GET", "/api/summary"), ("POST", "/api/bye"),
