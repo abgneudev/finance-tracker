@@ -8,7 +8,6 @@ The page reads the database in SQLite read-only mode. The only thing that
 writes is the SYNC button, which runs `python main.py --once` for you.
 """
 import json
-import os
 import re
 import subprocess
 import sys
@@ -21,6 +20,7 @@ from urllib.parse import parse_qs, urlparse
 
 import categories as cats
 import config
+from convert import paise
 import investments as inv
 import queries as q
 
@@ -145,7 +145,7 @@ def portfolio():
         rows = []
     for kind, name, ftype, qty, cost, price, price_date, value, amfi, nav, nav_date in rows:
         if nav:  # a newer daily price than the statement: revalue with it
-            value = int((Decimal(qty) * Decimal(nav) * 100).quantize(Decimal(1)))
+            value = paise(Decimal(qty) * Decimal(nav))
             price, price_date = nav, nav_date
         holdings.append({
             "kind": kind, "name": name, "category": category(kind, ftype, name),
@@ -250,19 +250,10 @@ def run_sync():
 
 def start_login():
     """Build the Google login link. Google sends you back to this page afterwards."""
-    from google_auth_oauthlib.flow import InstalledAppFlow
-    import gmail_client
+    import google_auth
 
-    client_config = {"installed": {
-        "client_id": config.google_client_id(),
-        "client_secret": config.google_client_secret(),
-        "auth_uri": config.GOOGLE_AUTH_URI,
-        "token_uri": config.GOOGLE_TOKEN_URI,
-        "redirect_uris": ["http://localhost"],
-    }}
-    flow = InstalledAppFlow.from_client_config(
-        client_config, gmail_client.SCOPES, redirect_uri=f"http://localhost:{PORT}/")
-    url, _ = flow.authorization_url(access_type="offline", prompt="consent")
+    flow = google_auth.make_flow(f"http://localhost:{PORT}/")
+    url = google_auth.login_link(flow)
     LOGIN["flow"] = flow
     return url
 
@@ -270,16 +261,14 @@ def start_login():
 def finish_login(path):
     """Google redirected back with a one-time code: swap it for a token and save it."""
     import gmail_client
+    import google_auth
 
     flow = LOGIN.pop("flow", None)
     if flow is None:
         raise RuntimeError("no login in progress, press SYNC again")
     # the redirect is plain http://localhost; oauthlib insists on https in the string
     flow.fetch_token(authorization_response=f"https://localhost:{PORT}{path}")
-    token = HERE / gmail_client.TOKEN_FILE
-    token.parent.mkdir(parents=True, exist_ok=True)
-    token.write_text(flow.credentials.to_json())
-    os.chmod(token, 0o600)
+    google_auth.save_token(flow.credentials, HERE / gmail_client.TOKEN_FILE)  # inside the project folder
 
 
 class Handler(BaseHTTPRequestHandler):

@@ -10,12 +10,11 @@ Run on its own:
 import json
 import re
 import sys
-from datetime import datetime
-from decimal import Decimal
 
 import pdfplumber
 
 import config
+from convert import to_iso, to_paise
 
 # Column edges (x positions on the page), read from each PDF's header boxes.
 LAYOUTS = {
@@ -40,22 +39,6 @@ HEADER_RE = re.compile(
 SUMMARY_RE = re.compile(r"A/c\s+(\d{6,})\s+([\d,]+\.\d{2})")
 PERIOD_RE = re.compile(r"Period\s+(\w+ \d{1,2}, \d{4})\s*-\s*(\w+ \d{1,2}, \d{4})")
 UPI_TXN_ID_LENGTH = 35   # every UPI transaction ID seen so far is 35 characters
-
-def to_paise(text):
-    s = (text or "").strip()
-    if s.startswith("(-)"):
-        return -_to_paise_raw(s[3:].strip())
-    return _to_paise_raw(text)
-
-def _to_paise_raw(text):
-    """'1,234.50' -> 123450. Empty cell -> 0."""
-    text = (text or "").replace(",", "").strip()
-    return int(Decimal(text) * 100) if text else 0
-
-
-def to_iso(text, fmt):
-    return datetime.strptime(text.strip(), fmt).date().isoformat()
-
 
 def join_lines(lines):
     """Join wrapped lines. A line ending in '/' broke at the slash: no space."""

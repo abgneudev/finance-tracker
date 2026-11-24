@@ -17,6 +17,8 @@ import re
 from pathlib import Path
 
 import config
+from db import txn_identity
+from files import write_json
 
 CATEGORIES_FILE = config.CATEGORIES_FILE
 
@@ -105,7 +107,8 @@ _IN_ONLY = {"income", "loan"}
 
 def txn_key(t):
     """Stable id for one transaction, the same one the database uses to dedupe."""
-    return "|".join(str(x) for x in (t["account"], t["date"], t["debit"], t["credit"], t["balance"], t["ref"] or ""))
+    return "|".join(str(x) for x in txn_identity(
+        t["account"], t["date"], t["debit"], t["credit"], t["balance"], t["ref"]))
 
 
 def load_user(path=CATEGORIES_FILE):
@@ -119,11 +122,7 @@ def load_user(path=CATEGORIES_FILE):
 
 
 def _save_user(data, path=CATEGORIES_FILE):
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, indent=2, sort_keys=True))
-    tmp.replace(path)
+    write_json(path, data, sort_keys=True)
 
 
 def payee_key(payee):

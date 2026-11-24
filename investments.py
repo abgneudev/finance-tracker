@@ -21,6 +21,9 @@ from decimal import Decimal
 from pathlib import Path
 
 import config
+from convert import any_date_to_iso as _iso
+from convert import paise
+from files import write_json
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS cas_statements (
@@ -69,22 +72,6 @@ ASSETS_FILE = config.ASSETS_FILE
 
 def ensure_schema(conn):
     conn.executescript(SCHEMA)
-
-
-def paise(amount):
-    """Decimal rupees -> integer paise."""
-    return int((Decimal(str(amount)) * 100).quantize(Decimal(1)))
-
-
-def _iso(d):
-    if isinstance(d, (date, datetime)):
-        return d.strftime("%Y-%m-%d")
-    for fmt in ("%Y-%m-%d", "%d-%b-%Y", "%d-%B-%Y"):
-        try:
-            return datetime.strptime(str(d).strip(), fmt).strftime("%Y-%m-%d")
-        except ValueError:
-            pass
-    raise ValueError(f"unrecognised date: {d!r}")
 
 
 # ---------------------------------------------------------------- CAS -------
@@ -246,11 +233,7 @@ def load_assets(path=ASSETS_FILE):
 
 
 def save_assets(assets, path=ASSETS_FILE):
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(assets, indent=2))
-    tmp.replace(path)  # atomic: a crash never leaves a half-written file
+    write_json(path, assets)  # atomic: a crash never leaves a half-written file
 
 
 def add_gold(bought_on, grams, paid_rupees, note="", path=ASSETS_FILE):

@@ -1,6 +1,7 @@
 import re, sys, decimal, traceback
 import config
 config.load_env()
+import convert
 import statement_parser as sp
 
 mask = lambda s: re.sub(r"\d", "9", repr(s))[:300]
@@ -13,8 +14,7 @@ def Checked(value="0", *a, **k):
         print("BAD VALUE:", mask(value))
         raise
 
-if hasattr(sp, "Decimal"):
-    sp.Decimal = Checked
+convert.Decimal = Checked  # the money helpers moved to convert.py
 
 try:
     sp.parse_statement(sys.argv[1], config.statement_password())
@@ -22,7 +22,7 @@ try:
 except Exception:
     tb = sys.exc_info()[2]
     for frame, lineno in traceback.walk_tb(tb):
-        if "statement_parser" in frame.f_code.co_filename:
+        if any(n in frame.f_code.co_filename for n in ("statement_parser", "convert")):
             print(f"\n{frame.f_code.co_name}() line {lineno}")
             for name, val in frame.f_locals.items():
                 if name not in ("pdf", "page", "self") and not callable(val):

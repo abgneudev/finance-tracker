@@ -13,6 +13,17 @@ import config
 SCHEMA_FILE = config.SCHEMA_FILE
 
 
+def txn_identity(account_last4, txn_date, debit, credit, balance, ref_no):
+    """What makes a transaction the same one in two overlapping statements.
+
+    The database dedupes on this (see uniq_txn in schema.sql), and the
+    category choices you save for one transaction are keyed on it
+    (categories.txn_key). Changing it would create duplicate transactions
+    and lose saved choices.
+    """
+    return (account_last4, txn_date, debit, credit, balance, ref_no or "")
+
+
 def connect(db_path):
     """Open the database and create the tables if they don't exist yet."""
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
@@ -49,8 +60,8 @@ def save_statement(conn, data, raw_pdf_path, message_id=None):
 
         new_txns = names_improved = 0
         for t in data["transactions"]:
-            key = (data["account_last4"], t["txn_date"], t["debit"], t["credit"],
-                   t["balance"], t["ref_no"] or "")
+            key = txn_identity(data["account_last4"], t["txn_date"], t["debit"], t["credit"],
+                               t["balance"], t["ref_no"])
             existing = conn.execute(
                 """SELECT id, counterparty FROM transactions
                    WHERE account_last4 = ? AND txn_date = ? AND debit = ? AND credit = ?

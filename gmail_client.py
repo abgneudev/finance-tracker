@@ -7,18 +7,14 @@ Run on its own to log in and list matching emails:
 """
 import argparse
 import base64
-import os
 from pathlib import Path
 
-from google.auth.exceptions import RefreshError
-from google.auth.transport.requests import Request
-from google.oauth2.credentials import Credentials
-from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 
 import config
+import google_auth
 
-SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]   # read-only, nothing else
+SCOPES = google_auth.SCOPES   # read-only, nothing else
 TOKEN_FILE = config.TOKEN_FILE
 DEFAULT_QUERY = config.BANK_STATEMENT_QUERY
 LOGIN_PORT = config.GMAIL_LOGIN_PORT
@@ -31,20 +27,8 @@ def _login():
     localhost page that fails to load. That's expected. You copy that
     page's full address and paste it here. It carries the one-time code.
     """
-    client_config = {
-        "installed": {
-            "client_id": config.google_client_id(),
-            "client_secret": config.google_client_secret(),
-            "auth_uri": config.GOOGLE_AUTH_URI,
-            "token_uri": config.GOOGLE_TOKEN_URI,
-            "redirect_uris": ["http://localhost"],
-        }
-    }
-    flow = InstalledAppFlow.from_client_config(
-        client_config, SCOPES, redirect_uri=f"http://localhost:{LOGIN_PORT}/"
-    )
-    # offline + consent = Google also gives a refresh token, so later runs need no browser
-    auth_url, _ = flow.authorization_url(access_type="offline", prompt="consent")
+    flow = google_auth.make_flow(f"http://localhost:{LOGIN_PORT}/")
+    auth_url = google_auth.login_link(flow)
 
     print("\n1. Open this link in your browser and approve read-only access:\n")
     print(auth_url)
@@ -62,25 +46,13 @@ def get_service(interactive=True):
     interactive=False is for the unattended poller: instead of waiting for
     someone to paste a login address, it fails with a clear message.
     """
-    creds = None
-    if TOKEN_FILE.exists():
-        creds = Credentials.from_authorized_user_file(str(TOKEN_FILE), SCOPES)
-
-    if creds and creds.valid:
-        pass
-    elif creds and creds.expired and creds.refresh_token:
-        try:
-            creds.refresh(Request())          # silent renewal, no browser
-        except RefreshError:
-            creds = None                      # refresh token expired or revoked
-    if not (creds and creds.valid):
+    creds = google_auth.load_token(TOKEN_FILE)   # relative to the folder you run from
+    if creds is None:
         if not interactive:
             raise RuntimeError("Gmail login needed: run `python gmail_client.py` once to log in")
         creds = _login()
 
-    TOKEN_FILE.parent.mkdir(parents=True, exist_ok=True)
-    TOKEN_FILE.write_text(creds.to_json())
-    os.chmod(TOKEN_FILE, 0o600)
+    google_auth.save_token(creds, TOKEN_FILE)
     return build("gmail", "v1", credentials=creds, cache_discovery=False)
 
 
