@@ -213,3 +213,23 @@ def test_set_category_rejects_bad_input(isolated):
     with pytest.raises(ValueError, match="need a transaction or a payee"):
         cats.set_category("fun")
     assert not isolated.categories_file.exists()
+
+
+# ------------------------------------------ personal rules (category_rules.json)
+
+
+def test_personal_rules_missing_file_means_no_extra_rules(isolated):
+    assert not isolated.rules_file.exists()
+    assert cats.builtin(t("ACME FINANCE", "EMI", debit=5000000)) is None
+
+
+def test_personal_rules_run_first_on_squashed_text(isolated):
+    isolated.rules_file.parent.mkdir(parents=True)
+    isolated.rules_file.write_text(json.dumps({"rules": [
+        {"pattern": "ACMEFIN", "direction": "out", "category": "repay"},
+        {"pattern": "ACMEFIN", "direction": "in", "category": "loan"},
+    ]}))
+    assert cats.builtin(t("ACME FIN ANCE", "EMI", debit=5000000)) == "repay"
+    assert cats.builtin(t("ACME FIN ANCE", "PAYOUT", credit=5000000)) == "loan"
+    # and they beat the ordinary rules
+    assert cats.builtin(t("ACME FIN ANCE", "SALARY", credit=5000000)) == "loan"

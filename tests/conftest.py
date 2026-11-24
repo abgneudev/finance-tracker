@@ -12,6 +12,7 @@ import pytest
 
 import categories
 import investments
+from finance_tracker.services import category_rules
 
 
 def _no_network(*args, **kwargs):
@@ -44,6 +45,7 @@ def isolated(tmp_path, monkeypatch):
     _redirect_defaults(monkeypatch, categories, categories.CATEGORIES_FILE, categories_file)
     _redirect_defaults(monkeypatch, investments, investments.ASSETS_FILE, assets_file)
     monkeypatch.setattr(categories, "CATEGORIES_FILE", categories_file)
+    monkeypatch.setattr(category_rules, "PERSONAL_RULES_FILE", manual / "category_rules.json")
     monkeypatch.setattr(investments, "ASSETS_FILE", assets_file)
 
     db_path = tmp_path / "test.db"
@@ -58,4 +60,5 @@ def isolated(tmp_path, monkeypatch):
     monkeypatch.setattr(subprocess, "Popen", _no_process)
 
     return SimpleNamespace(tmp=tmp_path, db_path=db_path,
-                           categories_file=categories_file, assets_file=assets_file)
+                           categories_file=categories_file, assets_file=assets_file,
+                           rules_file=manual / "category_rules.json")
