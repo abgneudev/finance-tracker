@@ -1,4 +1,5 @@
 """Start the local web server (normal or app mode)."""
+
 import sys
 import threading
 from http.server import ThreadingHTTPServer

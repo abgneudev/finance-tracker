@@ -4,6 +4,7 @@ Two money helpers on purpose; they are NOT interchangeable:
   - to_paise(text): text from a bank statement cell, cut off past 2 decimals
   - paise(amount):  a rupee number (Decimal, float, str), rounded to the nearest paisa
 """
+
 from datetime import date, datetime
 from decimal import Decimal
 

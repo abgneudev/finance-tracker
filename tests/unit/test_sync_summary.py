@@ -7,6 +7,7 @@
 
 All data here is made up.
 """
+
 import io
 import logging
 import sys
@@ -67,11 +68,21 @@ def test_nothing_new():
         "2024-03-22 10:00:01,000 INFO found 2 CAS emails, 0 new\n"
         "2024-03-22 10:00:02,000 WARNING couldn't fetch fund prices: <urlopen error offline>\n"
         "2024-03-22 10:00:03,000 WARNING couldn't fetch the gold rate: <urlopen error offline>\n",
-        0)
-    assert out == {"status": "ok", "emails_new": 0, "cas_new": 0, "txns_new": 0, "emails_failed": 0,
-                   "log": ["found 5 statement emails, 0 new", "found 2 CAS emails, 0 new",
-                           "couldn't fetch fund prices: <urlopen error offline>",
-                           "couldn't fetch the gold rate: <urlopen error offline>"]}
+        0,
+    )
+    assert out == {
+        "status": "ok",
+        "emails_new": 0,
+        "cas_new": 0,
+        "txns_new": 0,
+        "emails_failed": 0,
+        "log": [
+            "found 5 statement emails, 0 new",
+            "found 2 CAS emails, 0 new",
+            "couldn't fetch fund prices: <urlopen error offline>",
+            "couldn't fetch the gold rate: <urlopen error offline>",
+        ],
+    }
 
 
 FAILED_EMAILS = """\
@@ -132,14 +143,21 @@ OSError: [Errno 101] Network is unreachable
 
 def test_check_failed_is_an_error():
     assert read_sync_output(CHECK_FAILED, 0) == {
-        "status": "error", "emails_new": 0, "cas_new": 0, "txns_new": 0, "emails_failed": 0,
+        "status": "error",
+        "emails_new": 0,
+        "cas_new": 0,
+        "txns_new": 0,
+        "emails_failed": 0,
         "log": ["check failed, will try again next time"],
     }
 
 
 def test_crash_shows_last_five_lines():
-    crash = "Traceback (most recent call last):\n" + "".join(f"  line {i}\n" for i in range(6)) + \
-            "KeyError: 'DB_PATH'\n"
+    crash = (
+        "Traceback (most recent call last):\n"
+        + "".join(f"  line {i}\n" for i in range(6))
+        + "KeyError: 'DB_PATH'\n"
+    )
     out = read_sync_output(crash, 1)
     assert out["status"] == "error"
     # only the whole text is stripped, not each line (today's behaviour)
@@ -169,12 +187,16 @@ def main_log(monkeypatch):
 def fake_gmail(monkeypatch):
     """One bank email (m1) and one CAS email (m2)."""
     monkeypatch.setattr(gmail_client, "get_service", lambda interactive: "svc")
+
     def search(service, query, max_results):
         return ["m1"] if query == gmail_client.DEFAULT_QUERY else ["m2"]
 
     monkeypatch.setattr(gmail_client, "search", search)
-    monkeypatch.setattr(gmail_client, "get_summary",
-                        lambda s, mid: {"id": mid, "date": "d", "subject": f"Email {mid}"})
+    monkeypatch.setattr(
+        gmail_client,
+        "get_summary",
+        lambda s, mid: {"id": mid, "date": "d", "subject": f"Email {mid}"},
+    )
     monkeypatch.setattr(gmail_client, "download_pdfs", lambda s, mid, dest: [Path(f"{mid}_a.pdf")])
     monkeypatch.setenv("STATEMENT_PASSWORD", "fake")
     monkeypatch.setattr(ingest, "update_prices", lambda conn: 2)

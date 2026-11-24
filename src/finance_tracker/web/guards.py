@@ -1,4 +1,5 @@
 """Who may call the web server: only this computer's browser, and only our page."""
+
 from finance_tracker import config
 
 PORT = config.web_port()  # read at import, before .env is loaded (see config.web_port)

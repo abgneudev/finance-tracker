@@ -1,4 +1,5 @@
 """The HTTP API and the page: what each URL does, plus the Gmail login in the browser."""
+
 import json
 import re
 import time
@@ -17,10 +18,11 @@ from finance_tracker.web.guards import PORT
 HERE = config.PROJECT_ROOT
 PAGE = config.PAGE_FILE
 MONTH_RE = re.compile(r"\d{4}-\d{2}|all")
-LOGIN = {}                     # the Google login in progress, between the two requests
+LOGIN = {}  # the Google login in progress, between the two requests
 
 
 # ---------- Gmail login in the browser ----------
+
 
 def start_login():
     """Build the Google login link. Google sends you back to this page afterwards."""
@@ -42,7 +44,9 @@ def finish_login(path):
         raise RuntimeError("no login in progress, press SYNC again")
     # the redirect is plain http://localhost; oauthlib insists on https in the string
     flow.fetch_token(authorization_response=f"https://localhost:{PORT}{path}")
-    google_auth.save_token(flow.credentials, HERE / gmail_client.TOKEN_FILE)  # inside the project folder
+    google_auth.save_token(
+        flow.credentials, HERE / gmail_client.TOKEN_FILE
+    )  # inside the project folder
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -76,8 +80,11 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/category":
                 length = int(self.headers.get("Content-Length") or 0)
                 body = json.loads(self.rfile.read(min(length, 10_000)) or b"{}")
-                cats.set_category(body.get("category", ""), key=body.get("key"),
-                                  payee=body.get("payee") if body.get("all") else None)
+                cats.set_category(
+                    body.get("category", ""),
+                    key=body.get("key"),
+                    payee=body.get("payee") if body.get("all") else None,
+                )
                 self.send_json({"status": "ok"})
             elif path == "/api/login":
                 # the page leaves for Google next: don't treat that as the window closing

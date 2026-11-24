@@ -3,6 +3,7 @@
 The UI never writes. The connection is opened in SQLite read-only mode,
 so even a bug here can't change your data.
 """
+
 import sqlite3
 from datetime import date, timedelta
 from pathlib import Path
@@ -29,8 +30,10 @@ def accounts(conn):
 
 def months(conn):
     """Months that have transactions, oldest first: ['2026-10', '2026-11']."""
-    return [r[0] for r in conn.execute(
-        "SELECT DISTINCT substr(txn_date, 1, 7) FROM transactions ORDER BY 1")]
+    return [
+        r[0]
+        for r in conn.execute("SELECT DISTINCT substr(txn_date, 1, 7) FROM transactions ORDER BY 1")
+    ]
 
 
 def _scope(month):
@@ -105,25 +108,36 @@ def ledger(conn, month):
 
 def refunded_refs(conn):
     """UPI refs that have both a debit and a credit: the credit is money coming back."""
-    return frozenset(r[0] for r in conn.execute(
-        """SELECT ref_no FROM transactions WHERE ref_no IS NOT NULL
-           GROUP BY ref_no HAVING SUM(debit > 0) > 0 AND SUM(credit > 0) > 0"""))
+    return frozenset(
+        r[0]
+        for r in conn.execute(
+            """SELECT ref_no FROM transactions WHERE ref_no IS NOT NULL
+           GROUP BY ref_no HAVING SUM(debit > 0) > 0 AND SUM(credit > 0) > 0"""
+        )
+    )
 
 
 def sync_status(conn):
     """(ok, failed, skipped, last_processed_local) from the Gmail tracker."""
-    counts = dict(conn.execute(
-        "SELECT status, COUNT(*) FROM processed_emails GROUP BY status").fetchall())
+    counts = dict(
+        conn.execute("SELECT status, COUNT(*) FROM processed_emails GROUP BY status").fetchall()
+    )
     last = conn.execute(
-        "SELECT datetime(MAX(processed_at), 'localtime') FROM processed_emails").fetchone()[0]
+        "SELECT datetime(MAX(processed_at), 'localtime') FROM processed_emails"
+    ).fetchone()[0]
     return counts.get("ok", 0), counts.get("failed", 0), counts.get("skipped", 0), last
 
 
 # ---------------------------------------------------------------- investments
 
+
 def _has_table(conn, name):
-    return conn.execute(
-        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (name,)).fetchone() is not None
+    return (
+        conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (name,)
+        ).fetchone()
+        is not None
+    )
 
 
 def latest_holdings(conn):
@@ -138,7 +152,8 @@ def latest_holdings(conn):
         return None, []
     cas = conn.execute(
         """SELECT id, source, period_to FROM cas_statements
-           ORDER BY period_to DESC, id DESC LIMIT 1""").fetchone()
+           ORDER BY period_to DESC, id DESC LIMIT 1"""
+    ).fetchone()
     if not cas:
         return None, []
     rows = conn.execute(

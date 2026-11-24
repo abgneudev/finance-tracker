@@ -4,6 +4,7 @@ The exact log lines matter: the SYNC button reads them back with regexes
 (services/sync.py; see test_sync_summary.py and test_web.py::test_run_sync_*).
 Keep both sides in step.
 """
+
 import logging
 import sys
 from pathlib import Path
@@ -39,16 +40,25 @@ def messages(caplog):
 
 
 def email_row(conn, message_id="msg-1"):
-    return conn.execute("SELECT received_at, subject, status, error FROM processed_emails "
-                        "WHERE message_id = ?", (message_id,)).fetchone()
+    return conn.execute(
+        "SELECT received_at, subject, status, error FROM processed_emails WHERE message_id = ?",
+        (message_id,),
+    ).fetchone()
 
 
 # ------------------------------------------------------------ interval
 
 
-@pytest.mark.parametrize("text, seconds", [
-    ("30s", 30), ("5m", 300), (" 2 h ", 7200), ("1d", 86400), ("10m", 600),
-])
+@pytest.mark.parametrize(
+    "text, seconds",
+    [
+        ("30s", 30),
+        ("5m", 300),
+        (" 2 h ", 7200),
+        ("1d", 86400),
+        ("10m", 600),
+    ],
+)
 def test_parse_interval(text, seconds):
     assert poll.parse_interval(text) == seconds
 
@@ -79,30 +89,37 @@ def test_record_and_is_done(conn):
 def test_handle_bank_pdf_logs(conn, logs, monkeypatch):
     seen = []
     monkeypatch.setenv("STATEMENT_PASSWORD", "fake-password")
-    monkeypatch.setattr(ingest, "parse_statement",
-                        lambda path, pw: seen.append((path, pw)) or sample_statement())
+    monkeypatch.setattr(
+        ingest, "parse_statement", lambda path, pw: seen.append((path, pw)) or sample_statement()
+    )
     ingest.record(conn, SUMMARY, "processing")
     path = Path("raw/msg-1_Statement.pdf")
     ingest.handle_bank_pdf(conn, path, "msg-1")
     ingest.handle_bank_pdf(conn, path, "msg-1")
     assert seen == [(path, "fake-password")] * 2
-    assert messages(logs) == ["  msg-1_Statement.pdf: 4 new transactions, 0 names improved",
-                              "  msg-1_Statement.pdf: statement already saved"]
+    assert messages(logs) == [
+        "  msg-1_Statement.pdf: 4 new transactions, 0 names improved",
+        "  msg-1_Statement.pdf: statement already saved",
+    ]
     assert conn.execute("SELECT message_id, raw_pdf_path FROM statements").fetchall() == [
-        ("msg-1", "raw/msg-1_Statement.pdf")]
+        ("msg-1", "raw/msg-1_Statement.pdf")
+    ]
 
 
 def test_handle_cas_pdf_logs(conn, logs, monkeypatch):
     seen = []
     monkeypatch.setenv("CAS_PASSWORD", "cas-pw")
-    monkeypatch.setattr(ingest, "parse_cas",
-                        lambda path, pws: seen.append((path, pws)) or sample_cas())
+    monkeypatch.setattr(
+        ingest, "parse_cas", lambda path, pws: seen.append((path, pws)) or sample_cas()
+    )
     ingest.record(conn, SUMMARY, "processing")
     ingest.handle_cas_pdf(conn, Path("raw/msg-1_CAS.pdf"), "msg-1")
     ingest.handle_cas_pdf(conn, Path("raw/msg-1_CAS.pdf"), "msg-1")
     assert seen[0][1] == ["cas-pw", None]  # CAS_PASSWORD, then CDSL_CAS_PASSWORD
-    assert messages(logs) == ["  msg-1_CAS.pdf: CAMS CAS as of 2024-03-31, 2 holdings",
-                              "  msg-1_CAS.pdf: CAS already saved"]
+    assert messages(logs) == [
+        "  msg-1_CAS.pdf: CAMS CAS as of 2024-03-31, 2 holdings",
+        "  msg-1_CAS.pdf: CAS already saved",
+    ]
 
 
 # ------------------------------------------------------- process_message
@@ -146,7 +163,10 @@ def test_process_message_failure_is_recorded_and_logged(conn, logs, fake_gmail_c
 
     ingest.process_message("svc", conn, "msg-1", boom)
     assert email_row(conn)[2:] == ("failed", "ValueError: balance mismatch at row 7")
-    assert messages(logs)[-1] == "  failed, marked as failed (delete its processed_emails row to retry)"
+    assert (
+        messages(logs)[-1]
+        == "  failed, marked as failed (delete its processed_emails row to retry)"
+    )
 
 
 def test_process_message_download_failure(conn, fake_gmail_calls):
@@ -160,16 +180,25 @@ def test_process_message_download_failure(conn, fake_gmail_calls):
 
 @pytest.fixture
 def fake_check(monkeypatch):
-    state = {"interactive": [], "searches": [], "processed": [],
-             "results": {}, "prices": 3, "gold": None}
+    state = {
+        "interactive": [],
+        "searches": [],
+        "processed": [],
+        "results": {},
+        "prices": 3,
+        "gold": None,
+    }
 
     class NotATerminal:
         def isatty(self):
             return False
 
     monkeypatch.setattr(sys, "stdin", NotATerminal())
-    monkeypatch.setattr(gmail_client, "get_service",
-                        lambda interactive: state["interactive"].append(interactive) or "svc")
+    monkeypatch.setattr(
+        gmail_client,
+        "get_service",
+        lambda interactive: state["interactive"].append(interactive) or "svc",
+    )
 
     def search(service, query, max_results):
         state["searches"].append((query, max_results))
@@ -186,25 +215,36 @@ def fake_check(monkeypatch):
         return state["gold"]
 
     monkeypatch.setattr(gmail_client, "search", search)
-    monkeypatch.setattr(ingest, "process_message",
-                        lambda svc, conn, mid, handler: state["processed"].append((mid, handler.__name__)))
+    monkeypatch.setattr(
+        ingest,
+        "process_message",
+        lambda svc, conn, mid, handler: state["processed"].append((mid, handler.__name__)),
+    )
     monkeypatch.setattr(ingest, "update_prices", update_prices)
     monkeypatch.setattr(ingest, "update_gold_rate", update_gold_rate)
     return state
 
 
 def test_check_once(conn, logs, fake_check):
-    fake_check["results"] = {gmail_client.DEFAULT_QUERY: ["new2", "done", "new1"],
-                             config.DEFAULT_CAS_QUERY: ["cas1"]}
+    fake_check["results"] = {
+        gmail_client.DEFAULT_QUERY: ["new2", "done", "new1"],
+        config.DEFAULT_CAS_QUERY: ["cas1"],
+    }
     fake_check["gold"] = {"purity": "999", "as_of": "2024-03-22", "session": "PM"}
     ingest.record(conn, dict(SUMMARY, id="done"), "ok")
 
     ingest.check_once(conn)
 
     assert fake_check["interactive"] == [False]
-    assert fake_check["searches"] == [(gmail_client.DEFAULT_QUERY, 50), (config.DEFAULT_CAS_QUERY, 50)]
-    assert fake_check["processed"] == [("new1", "handle_bank_pdf"), ("new2", "handle_bank_pdf"),
-                                       ("cas1", "handle_cas_pdf")]  # oldest first
+    assert fake_check["searches"] == [
+        (gmail_client.DEFAULT_QUERY, 50),
+        (config.DEFAULT_CAS_QUERY, 50),
+    ]
+    assert fake_check["processed"] == [
+        ("new1", "handle_bank_pdf"),
+        ("new2", "handle_bank_pdf"),
+        ("cas1", "handle_cas_pdf"),
+    ]  # oldest first
     assert messages(logs) == [
         "found 3 statement emails, 2 new",
         "found 1 CAS emails, 1 new",
@@ -225,8 +265,10 @@ def test_check_once_price_failures_are_only_warnings(conn, logs, fake_check):
     fake_check["gold"] = OSError("IBJA down")
     ingest.check_once(conn)
     warnings = [r.getMessage() for r in logs.records if r.levelno == logging.WARNING]
-    assert warnings == ["couldn't fetch fund prices: AMFI down",
-                        "couldn't fetch the gold rate: IBJA down"]
+    assert warnings == [
+        "couldn't fetch fund prices: AMFI down",
+        "couldn't fetch the gold rate: IBJA down",
+    ]
 
 
 # ------------------------------------------------------------------ main
@@ -252,8 +294,14 @@ def test_main_once_creates_db_and_survives_failure(isolated, logs, no_dotenv, mo
     assert len(calls) == 1
     assert "check failed, will try again next time" in messages(logs)
     tables = {r[0] for r in calls[0].execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
-    assert {"processed_emails", "statements", "transactions", "cas_statements", "holdings",
-            "nav_prices"} <= tables
+    assert {
+        "processed_emails",
+        "statements",
+        "transactions",
+        "cas_statements",
+        "holdings",
+        "nav_prices",
+    } <= tables
 
 
 class StopLoop(Exception):

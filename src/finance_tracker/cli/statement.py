@@ -1,7 +1,8 @@
 """Load a local bank statement PDF into the database.
 
-    python -m finance_tracker.cli.statement data/raw/transactions.pdf
+python -m finance_tracker.cli.statement data/raw/transactions.pdf
 """
+
 import sys
 
 from finance_tracker import config
@@ -22,8 +23,10 @@ def main():
     else:
         statement_id, new_txns, improved = result
         skipped = len(data["transactions"]) - new_txns
-        print(f"saved statement {statement_id}: {new_txns} new transactions, "
-              f"{skipped} already known ({improved} got a fuller payee name)")
+        print(
+            f"saved statement {statement_id}: {new_txns} new transactions, "
+            f"{skipped} already known ({improved} got a fuller payee name)"
+        )
 
 
 if __name__ == "__main__":

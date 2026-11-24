@@ -10,6 +10,7 @@ Where things live:
     It can't be rebuilt from anywhere, so it's kept OUT of the database.
     Never delete data/manual/.
 """
+
 import sys
 
 from finance_tracker import config
@@ -30,8 +31,10 @@ def main():
         try:
             rate = update_gold_rate()
             if rate:
-                print(f"gold: IBJA {GOLD_PURITIES[rate['purity']]} Rs {rate['per_gram'] / 100:,.2f}/g, "
-                      f"{rate['as_of']} {rate['session']}")
+                print(
+                    f"gold: IBJA {GOLD_PURITIES[rate['purity']]} Rs {rate['per_gram'] / 100:,.2f}/g, "
+                    f"{rate['as_of']} {rate['session']}"
+                )
         except Exception as exc:
             print(f"couldn't fetch the gold rate right now: {exc}")
     elif len(sys.argv) == 2:
@@ -46,8 +49,10 @@ def main():
             except Exception as exc:
                 print(f"couldn't fetch prices right now ({exc}); the CAS values are used meanwhile")
     else:
-        sys.exit("usage: python -m finance_tracker.cli.investments <cas.pdf>   "
-                 "or   python -m finance_tracker.cli.investments --prices")
+        sys.exit(
+            "usage: python -m finance_tracker.cli.investments <cas.pdf>   "
+            "or   python -m finance_tracker.cli.investments --prices"
+        )
 
 
 if __name__ == "__main__":

@@ -1,8 +1,9 @@
 """Poll Gmail for statements: check now, then every POLL_INTERVAL.
 
-    ft-poll           # check now, then every POLL_INTERVAL (Ctrl+C to stop)
-    ft-poll --once    # a single check, then exit (asks you to log in if needed)
+ft-poll           # check now, then every POLL_INTERVAL (Ctrl+C to stop)
+ft-poll --once    # a single check, then exit (asks you to log in if needed)
 """
+
 import argparse
 import logging
 import re

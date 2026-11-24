@@ -3,6 +3,7 @@
 They can't be rebuilt from anywhere, so they are kept OUT of the database.
 Never delete data/manual/.
 """
+
 import json
 from datetime import date
 from decimal import Decimal
@@ -40,10 +41,15 @@ def add_gold(bought_on, grams, paid_rupees, note="", path=ASSETS_FILE):
     _iso(bought_on)
     assets = load_assets(path)
     next_id = max([g["id"] for g in assets["gold_lots"]] + [0]) + 1
-    assets["gold_lots"].append({
-        "id": next_id, "bought_on": _iso(bought_on), "grams": str(grams),
-        "paid": paise(paid), "note": str(note)[:80],
-    })
+    assets["gold_lots"].append(
+        {
+            "id": next_id,
+            "bought_on": _iso(bought_on),
+            "grams": str(grams),
+            "paid": paise(paid),
+            "note": str(note)[:80],
+        }
+    )
     save_assets(assets, path)
 
 
@@ -59,8 +65,12 @@ def set_gold_rate(per_gram_rupees, as_of=None, path=ASSETS_FILE):
     if rate <= 0:
         raise ValueError("gold rate must be more than 0")
     assets = load_assets(path)
-    assets["gold_rate"] = {"per_gram": paise(rate), "as_of": _iso(as_of or date.today()),
-                           "source": "manual", "purity": assets["gold_purity"]}
+    assets["gold_rate"] = {
+        "per_gram": paise(rate),
+        "as_of": _iso(as_of or date.today()),
+        "source": "manual",
+        "purity": assets["gold_purity"],
+    }
     save_assets(assets, path)
 
 

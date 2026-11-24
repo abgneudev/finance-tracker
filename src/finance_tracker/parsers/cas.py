@@ -1,4 +1,5 @@
 """Read a CAS PDF (mutual funds, stocks, bonds) into plain holdings dicts."""
+
 from decimal import Decimal
 
 from finance_tracker.convert import any_date_to_iso as _iso
@@ -41,42 +42,78 @@ def parse_cas(path, passwords):
                 if s.close == 0:
                     continue  # fully redeemed
                 v = s.valuation
-                out["holdings"].append({
-                    "kind": "mf", "name": s.scheme, "isin": s.isin, "amfi": s.amfi,
-                    "folio": folio.folio, "fund_type": s.type,
-                    "quantity": str(s.close),
-                    "cost": paise(v.cost) if v.cost is not None else None,
-                    "price": str(v.nav), "price_date": _iso(v.date), "value": paise(v.value),
-                })
+                out["holdings"].append(
+                    {
+                        "kind": "mf",
+                        "name": s.scheme,
+                        "isin": s.isin,
+                        "amfi": s.amfi,
+                        "folio": folio.folio,
+                        "fund_type": s.type,
+                        "quantity": str(s.close),
+                        "cost": paise(v.cost) if v.cost is not None else None,
+                        "price": str(v.nav),
+                        "price_date": _iso(v.date),
+                        "value": paise(v.value),
+                    }
+                )
     else:  # CDSL / NSDL: holdings are valued as of the statement's end date
         as_of = out["period_to"]
         for acct in data.accounts:
             for mf in acct.mutual_funds:
                 if mf.balance == 0:
                     continue
-                out["holdings"].append({
-                    "kind": "mf", "name": mf.name or mf.isin, "isin": mf.isin, "amfi": mf.amfi,
-                    "folio": mf.folio, "fund_type": mf.type, "quantity": str(mf.balance),
-                    "cost": paise(mf.total_cost) if mf.total_cost is not None else None,
-                    "price": str(mf.nav), "price_date": as_of, "value": paise(mf.value),
-                })
+                out["holdings"].append(
+                    {
+                        "kind": "mf",
+                        "name": mf.name or mf.isin,
+                        "isin": mf.isin,
+                        "amfi": mf.amfi,
+                        "folio": mf.folio,
+                        "fund_type": mf.type,
+                        "quantity": str(mf.balance),
+                        "cost": paise(mf.total_cost) if mf.total_cost is not None else None,
+                        "price": str(mf.nav),
+                        "price_date": as_of,
+                        "value": paise(mf.value),
+                    }
+                )
             for eq in acct.equities:
                 if eq.num_shares == 0:
                     continue
-                out["holdings"].append({
-                    "kind": "equity", "name": eq.name or eq.isin, "isin": eq.isin, "amfi": None,
-                    "folio": None, "fund_type": None, "quantity": str(eq.num_shares),
-                    "cost": None, "price": str(eq.price), "price_date": as_of, "value": paise(eq.value),
-                })
+                out["holdings"].append(
+                    {
+                        "kind": "equity",
+                        "name": eq.name or eq.isin,
+                        "isin": eq.isin,
+                        "amfi": None,
+                        "folio": None,
+                        "fund_type": None,
+                        "quantity": str(eq.num_shares),
+                        "cost": None,
+                        "price": str(eq.price),
+                        "price_date": as_of,
+                        "value": paise(eq.value),
+                    }
+                )
             for bd in getattr(acct, "bonds", []) or []:
                 qty = getattr(bd, "num_bonds", None)
                 val = getattr(bd, "value", None)
                 if not qty or val is None:
                     continue
-                out["holdings"].append({
-                    "kind": "bond", "name": getattr(bd, "name", None) or bd.isin, "isin": bd.isin,
-                    "amfi": None, "folio": None, "fund_type": None, "quantity": str(qty),
-                    "cost": None, "price": str(Decimal(str(val)) / Decimal(str(qty))),
-                    "price_date": as_of, "value": paise(val),
-                })
+                out["holdings"].append(
+                    {
+                        "kind": "bond",
+                        "name": getattr(bd, "name", None) or bd.isin,
+                        "isin": bd.isin,
+                        "amfi": None,
+                        "folio": None,
+                        "fund_type": None,
+                        "quantity": str(qty),
+                        "cost": None,
+                        "price": str(Decimal(str(val)) / Decimal(str(qty))),
+                        "price_date": as_of,
+                        "value": paise(val),
+                    }
+                )
     return out

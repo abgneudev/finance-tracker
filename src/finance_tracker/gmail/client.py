@@ -5,6 +5,7 @@ Run on its own to log in and list matching emails:
     python -m finance_tracker.gmail.client 'subject:"Bank Statement from"'
     python -m finance_tracker.gmail.client --download        # also save the PDFs to data/raw/
 """
+
 import argparse
 import base64
 from pathlib import Path
@@ -14,7 +15,7 @@ from googleapiclient.discovery import build
 from finance_tracker import config
 from finance_tracker.gmail import auth as google_auth
 
-SCOPES = google_auth.SCOPES   # read-only, nothing else
+SCOPES = google_auth.SCOPES  # read-only, nothing else
 TOKEN_FILE = config.TOKEN_FILE
 DEFAULT_QUERY = config.BANK_STATEMENT_QUERY
 LOGIN_PORT = config.GMAIL_LOGIN_PORT
@@ -46,7 +47,7 @@ def get_service(interactive=True):
     interactive=False is for the unattended poller: instead of waiting for
     someone to paste a login address, it fails with a clear message.
     """
-    creds = google_auth.load_token(TOKEN_FILE)   # relative to the folder you run from
+    creds = google_auth.load_token(TOKEN_FILE)  # relative to the folder you run from
     if creds is None:
         if not interactive:
             raise RuntimeError("Gmail login needed: run `ft-poll --once` once to log in")
@@ -58,9 +59,7 @@ def get_service(interactive=True):
 
 def search(service, query, max_results=10):
     """Message IDs matching a Gmail search query, newest first."""
-    resp = service.users().messages().list(
-        userId="me", q=query, maxResults=max_results
-    ).execute()
+    resp = service.users().messages().list(userId="me", q=query, maxResults=max_results).execute()
     return [m["id"] for m in resp.get("messages", [])]
 
 
@@ -99,9 +98,13 @@ def download_pdfs(service, message_id, dest_dir):
             continue
         body = part.get("body", {})
         if "attachmentId" in body:
-            body = service.users().messages().attachments().get(
-                userId="me", messageId=message_id, id=body["attachmentId"]
-            ).execute()
+            body = (
+                service.users()
+                .messages()
+                .attachments()
+                .get(userId="me", messageId=message_id, id=body["attachmentId"])
+                .execute()
+            )
         path = dest_dir / f"{message_id}_{name}"
         path.write_bytes(base64.urlsafe_b64decode(body["data"]))
         saved.append(path)
@@ -120,9 +123,13 @@ def main():
     print(f"query: {args.query}\nfound: {len(ids)} (showing up to 10)\n")
     for message_id in ids:
         s = get_summary(service, message_id)
-        print(f"{s['date']}\n  from:    {s['from']}\n  subject: {s['subject']}\n  files:   {s['attachments']}")
+        print(
+            f"{s['date']}\n  from:    {s['from']}\n  subject: {s['subject']}\n  files:   {s['attachments']}"
+        )
         if args.download:
-            for path in download_pdfs(service, message_id, config.raw_pdf_dir(default=config.DEFAULT_RAW_PDF_DIR)):
+            for path in download_pdfs(
+                service, message_id, config.raw_pdf_dir(default=config.DEFAULT_RAW_PDF_DIR)
+            ):
                 print(f"  saved:   {path}")
         print()
 

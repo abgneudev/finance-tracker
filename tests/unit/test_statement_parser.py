@@ -1,4 +1,5 @@
 """Characterization tests for statement_parser: lock in today's behaviour."""
+
 from contextlib import contextmanager
 
 import pytest
@@ -9,16 +10,19 @@ from finance_tracker.parsers import bank as sp
 # ------------------------------------------------------------ small helpers
 
 
-@pytest.mark.parametrize("text, expected", [
-    ("1,234.50", 123450),
-    ("0.01", 1),
-    ("  12 ", 1200),
-    ("", 0),
-    (None, 0),
-    ("(-) 50.00", -5000),
-    ("(-)1,000.00", -100000),
-    ("1.239", 123),  # extra decimals are cut off, not rounded
-])
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("1,234.50", 123450),
+        ("0.01", 1),
+        ("  12 ", 1200),
+        ("", 0),
+        (None, 0),
+        ("(-) 50.00", -5000),
+        ("(-)1,000.00", -100000),
+        ("1.239", 123),  # extra decimals are cut off, not rounded
+    ],
+)
 def test_to_paise(text, expected):
     assert sp.to_paise(text) == expected
 
@@ -34,12 +38,15 @@ def test_to_iso_rejects_bad_dates():
         sp.to_iso("31.02.2024", "%d.%m.%Y")
 
 
-@pytest.mark.parametrize("lines, expected", [
-    ([], ""),
-    (["ONE"], "ONE"),
-    (["ONE", "TWO"], "ONE TWO"),
-    (["UPI/ABC/", "DEF", "GHI"], "UPI/ABC/DEF GHI"),  # broke at a slash: no space
-])
+@pytest.mark.parametrize(
+    "lines, expected",
+    [
+        ([], ""),
+        (["ONE"], "ONE"),
+        (["ONE", "TWO"], "ONE TWO"),
+        (["UPI/ABC/", "DEF", "GHI"], "UPI/ABC/DEF GHI"),  # broke at a slash: no space
+    ],
+)
 def test_join_lines(lines, expected):
     assert sp.join_lines(lines) == expected
 
@@ -48,8 +55,10 @@ def test_join_lines(lines, expected):
 
 
 def test_split_upi_with_full_name_glued_on():
-    text = ("UPI/ASHA V/asha.v@okfakebank/Lunch/FAKE BANK/4123 45678901/"
-            f"{FAKE_TXN_ID[:17]} {FAKE_TXN_ID[17:]}ASHA VERMA")
+    text = (
+        "UPI/ASHA V/asha.v@okfakebank/Lunch/FAKE BANK/4123 45678901/"
+        f"{FAKE_TXN_ID[:17]} {FAKE_TXN_ID[17:]}ASHA VERMA"
+    )
     assert sp.split_upi(text) == {
         "head": "UPI/ASHA V/asha.v@okfakebank/Lunch/FAKE BANK",
         "short_name": "ASHA V",
@@ -67,12 +76,15 @@ def test_split_upi_without_full_name():
     assert out["txn_id"] == FAKE_TXN_ID
 
 
-@pytest.mark.parametrize("text", [
-    "NEFT/ACME TECH PVT LTD/SALARY",                         # not UPI
-    "UPI/ZOYA K/zoya.k@okfakebank/Tea/FAKE BANK",             # too few parts
-    "UPI/ZOYA K/zoya.k@okfakebank/Tea/FAKE BANK/12345/abc",   # ref isn't 12 digits
-    "",
-])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "NEFT/ACME TECH PVT LTD/SALARY",  # not UPI
+        "UPI/ZOYA K/zoya.k@okfakebank/Tea/FAKE BANK",  # too few parts
+        "UPI/ZOYA K/zoya.k@okfakebank/Tea/FAKE BANK/12345/abc",  # ref isn't 12 digits
+        "",
+    ],
+)
 def test_split_upi_rejects_non_upi(text):
     assert sp.split_upi(text) is None
 
@@ -81,12 +93,14 @@ def test_split_upi_rejects_non_upi(text):
 
 
 def test_build_txn_netbanking_upi_row():
-    remarks = "\n".join([
-        "ASHA VERMA",
-        "UPI/ASHA V/asha.v@okfakebank/",
-        f"Lunch/FAKE BANK/4123 45678901/{FAKE_TXN_ID[:17]}",
-        f"{FAKE_TXN_ID[17:]}ASHA VERMA",
-    ])
+    remarks = "\n".join(
+        [
+            "ASHA VERMA",
+            "UPI/ASHA V/asha.v@okfakebank/",
+            f"Lunch/FAKE BANK/4123 45678901/{FAKE_TXN_ID[:17]}",
+            f"{FAKE_TXN_ID[17:]}ASHA VERMA",
+        ]
+    )
     cells = ["1", "05.03.2024", "", remarks, "250.00", "", "9,750.00"]
     assert sp.build_txn(cells, "netbanking", 1) == {
         "row_no": 1,
@@ -102,15 +116,30 @@ def test_build_txn_netbanking_upi_row():
 
 
 def test_build_txn_netbanking_label_and_cheque():
-    cells = ["2", "06.03.2024", "000123", "CITY CLINIC\nCHQ PAID/CITY CLINIC", "1,000.00", "", "8,750.00"]
+    cells = [
+        "2",
+        "06.03.2024",
+        "000123",
+        "CITY CLINIC\nCHQ PAID/CITY CLINIC",
+        "1,000.00",
+        "",
+        "8,750.00",
+    ]
     out = sp.build_txn(cells, "netbanking", 2)
-    assert out["counterparty"] == "CITY CLINIC"     # first line is the label
+    assert out["counterparty"] == "CITY CLINIC"  # first line is the label
     assert out["description"] == "CHQ PAID/CITY CLINIC"
-    assert out["ref_no"] == "000123"                # cheque number wins
+    assert out["ref_no"] == "000123"  # cheque number wins
 
 
 def test_build_txn_estatement_non_upi_row():
-    cells = ["05-03-2024", "NEFT", "NEFT/ACME TECH PVT LTD/\nMARCH PAY", "50,000.00", "", "60,000.00"]
+    cells = [
+        "05-03-2024",
+        "NEFT",
+        "NEFT/ACME TECH PVT LTD/\nMARCH PAY",
+        "50,000.00",
+        "",
+        "60,000.00",
+    ]
     assert sp.build_txn(cells, "estatement", 3) == {
         "row_no": 3,
         "txn_date": "2024-03-05",
@@ -143,14 +172,18 @@ def test_build_txn_empty_remarks():
 
 
 def test_check_balances_passes_when_running_total_matches():
-    txns = [{"row_no": 1, "credit": 500, "debit": 0, "balance": 1500},
-            {"row_no": 2, "credit": 0, "debit": 200, "balance": 1300}]
+    txns = [
+        {"row_no": 1, "credit": 500, "debit": 0, "balance": 1500},
+        {"row_no": 2, "credit": 0, "debit": 200, "balance": 1300},
+    ]
     sp.check_balances(txns, 1000)  # no error
 
 
 def test_check_balances_names_the_bad_row():
-    txns = [{"row_no": 1, "credit": 500, "debit": 0, "balance": 1500},
-            {"row_no": 2, "credit": 0, "debit": 200, "balance": 1999}]
+    txns = [
+        {"row_no": 1, "credit": 500, "debit": 0, "balance": 1500},
+        {"row_no": 2, "credit": 0, "debit": 200, "balance": 1999},
+    ]
     with pytest.raises(ValueError, match="balance mismatch at row 2"):
         sp.check_balances(txns, 1000)
 
@@ -218,10 +251,14 @@ def fake_pdf(monkeypatch):
     return state
 
 
-ESTATEMENT_HEADER = ("Account Number: 001234564321\n"
-                     "Statement of transactions for the period March 1, 2024 - March 31, 2024")
-NETBANKING_HEADER = ("Account no. 001234564321 Savings\n"
-                     "Transactions List for the period March 1, 2024 - March 31, 2024")
+ESTATEMENT_HEADER = (
+    "Account Number: 001234564321\n"
+    "Statement of transactions for the period March 1, 2024 - March 31, 2024"
+)
+NETBANKING_HEADER = (
+    "Account no. 001234564321 Savings\n"
+    "Transactions List for the period March 1, 2024 - March 31, 2024"
+)
 
 
 def estatement_rows(total_deposit="500.00", total_withdrawal="250.00"):
@@ -255,8 +292,10 @@ def test_parse_statement_estatement(fake_pdf):
         "opening_balance": 1000000,
         "closing_balance": 1025000,
     }
-    assert [(t["row_no"], t["txn_date"], t["credit"], t["debit"], t["balance"], t["mode"])
-            for t in out["transactions"]] == [
+    assert [
+        (t["row_no"], t["txn_date"], t["credit"], t["debit"], t["balance"], t["mode"])
+        for t in out["transactions"]
+    ] == [
         (1, "2024-03-02", 50000, 0, 1050000, "NEFT"),
         (2, "2024-03-03", 0, 25000, 1025000, None),
     ]
@@ -264,8 +303,11 @@ def test_parse_statement_estatement(fake_pdf):
 
 def test_parse_statement_reads_every_page_in_order(fake_pdf):
     rows = estatement_rows()
-    fake_pdf["pages"] = [FakePage(ESTATEMENT_HEADER, rows[:3]), FakePage("", None),
-                         FakePage("", rows[3:])]
+    fake_pdf["pages"] = [
+        FakePage(ESTATEMENT_HEADER, rows[:3]),
+        FakePage("", None),
+        FakePage("", rows[3:]),
+    ]
     out = sp.parse_statement("some.pdf", "secret")
     assert len(out["transactions"]) == 2
 

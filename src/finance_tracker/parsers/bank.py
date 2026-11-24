@@ -7,6 +7,7 @@ Handles two layouts:
 Run on its own:
     python -m finance_tracker.parsers.bank data/raw/<file>.pdf
 """
+
 import json
 import re
 import sys
@@ -38,7 +39,8 @@ HEADER_RE = re.compile(
 # whole transaction section, so we read the account summary box instead.
 SUMMARY_RE = re.compile(r"A/c\s+(\d{6,})\s+([\d,]+\.\d{2})")
 PERIOD_RE = re.compile(r"Period\s+(\w+ \d{1,2}, \d{4})\s*-\s*(\w+ \d{1,2}, \d{4})")
-UPI_TXN_ID_LENGTH = 35   # every UPI transaction ID seen so far is 35 characters
+UPI_TXN_ID_LENGTH = 35  # every UPI transaction ID seen so far is 35 characters
+
 
 def join_lines(lines):
     """Join wrapped lines. A line ending in '/' broke at the slash: no space."""

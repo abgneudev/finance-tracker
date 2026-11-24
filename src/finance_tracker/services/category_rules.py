@@ -9,6 +9,7 @@ pattern is matched against the transaction text with all spaces removed;
 direction is "in", "out" or null (both). They run before the built-in
 SQUASHED rules, in file order.
 """
+
 import json
 import re
 from pathlib import Path
@@ -19,23 +20,23 @@ PERSONAL_RULES_FILE = config.MANUAL_DIR / "category_rules.json"
 
 # id: (label, kind, icon)
 CATEGORIES = {
-    "food":      ("Food & dining", "spend", "food"),
+    "food": ("Food & dining", "spend", "food"),
     "groceries": ("Groceries", "spend", "cart"),
     "transport": ("Transport", "spend", "car"),
-    "shopping":  ("Shopping", "spend", "bag"),
-    "health":    ("Health", "spend", "health"),
-    "bills":     ("Bills & subscriptions", "spend", "bolt"),
-    "personal":  ("Personal care", "spend", "scissors"),
-    "fun":       ("Entertainment", "spend", "play"),
-    "family":    ("Family & gifts", "spend", "users"),
-    "other":     ("Other spending", "spend", "dots"),
-    "income":    ("Income", "income", "income"),
-    "loan":      ("Loan received", "loan", "income"),
-    "repay":     ("Loan outflow", "loan", "transfer"),
-    "invest":    ("Investment", "invest", "trend"),
-    "transfer":  ("Own transfer", "transfer", "transfer"),
-    "card":      ("Card bill", "transfer", "card"),
-    "ignore":    ("Test / refund", "ignore", "minus"),
+    "shopping": ("Shopping", "spend", "bag"),
+    "health": ("Health", "spend", "health"),
+    "bills": ("Bills & subscriptions", "spend", "bolt"),
+    "personal": ("Personal care", "spend", "scissors"),
+    "fun": ("Entertainment", "spend", "play"),
+    "family": ("Family & gifts", "spend", "users"),
+    "other": ("Other spending", "spend", "dots"),
+    "income": ("Income", "income", "income"),
+    "loan": ("Loan received", "loan", "income"),
+    "repay": ("Loan outflow", "loan", "transfer"),
+    "invest": ("Investment", "invest", "trend"),
+    "transfer": ("Own transfer", "transfer", "transfer"),
+    "card": ("Card bill", "transfer", "card"),
+    "ignore": ("Test / refund", "ignore", "minus"),
 }
 
 # Built-in rules: (regex on "COUNTERPARTY | DESCRIPTION", direction, category).
@@ -50,12 +51,32 @@ BUILTIN = [
     (r"PRIVATE LIMITED|PVT\.? ?LTD", "in", "income"),
     (r"INT\.? ?PD|INTEREST|\bINT\.COLL", "in", "income"),
     (r"REFUND|REVERSAL|\bRFND|CASHBACK", "in", "ignore"),
-    (r"ZOMATO|SWIGGY(?!.*INSTAMART)|DOMINO|MCDONALD|STARBUCKS|KFC|BURGER|CAFE|RESTAURANT|BAKE|BAKERY|DOSA|BIRYANI|\bHOTEL", "out", "food"),
-    (r"INSTAMART|ZEPTO|BLINKIT|BIGBASKET|BB ?NOW|DMART|RATNADEEP|RELIANCE (FRESH|SMART|RETAIL)|MORE RETAIL|SPENCER|GROCER|SUPERMARKET|KIRANA", "out", "groceries"),
-    (r"UBER|\bOLA\b|RAPIDO|IRCTC|METRO|REDBUS|INDIGO|AIR ?INDIA|FASTAG|PETROL|FUEL|HPCL|BPCL|INDIAN OIL|NAMMA YATRI", "out", "transport"),
-    (r"APOLLO|PHARM|HOSPITAL|CLINIC|DIAGNOSTIC|\b1MG\b|NETMEDS|PRACTO|MEDPLUS|\bLABS?\b", "out", "health"),
+    (
+        r"ZOMATO|SWIGGY(?!.*INSTAMART)|DOMINO|MCDONALD|STARBUCKS|KFC|BURGER|CAFE|RESTAURANT|BAKE|BAKERY|DOSA|BIRYANI|\bHOTEL",
+        "out",
+        "food",
+    ),
+    (
+        r"INSTAMART|ZEPTO|BLINKIT|BIGBASKET|BB ?NOW|DMART|RATNADEEP|RELIANCE (FRESH|SMART|RETAIL)|MORE RETAIL|SPENCER|GROCER|SUPERMARKET|KIRANA",
+        "out",
+        "groceries",
+    ),
+    (
+        r"UBER|\bOLA\b|RAPIDO|IRCTC|METRO|REDBUS|INDIGO|AIR ?INDIA|FASTAG|PETROL|FUEL|HPCL|BPCL|INDIAN OIL|NAMMA YATRI",
+        "out",
+        "transport",
+    ),
+    (
+        r"APOLLO|PHARM|HOSPITAL|CLINIC|DIAGNOSTIC|\b1MG\b|NETMEDS|PRACTO|MEDPLUS|\bLABS?\b",
+        "out",
+        "health",
+    ),
     (r"AMAZON|FLIPKART|MYNTRA|AJIO|NYKAA|MEESHO|DECATHLON|IKEA|CROMA", "out", "shopping"),
-    (r"AIRTEL|\bJIO\b|VODAFONE|\bVI\b|ACT ?FIBER|BROADBAND|ELECTRIC|TSSPDCL|BESCOM|TSNPDCL|\bWATER\b|\bGAS\b|NETFLIX|SPOTIFY|YOUTUBE|GOOGLE ?PLAY|APPLE\.COM|PRIME|HOTSTAR|ANTHROPIC|OPENAI|INSURANCE|LIC\b|POLICY", "out", "bills"),
+    (
+        r"AIRTEL|\bJIO\b|VODAFONE|\bVI\b|ACT ?FIBER|BROADBAND|ELECTRIC|TSSPDCL|BESCOM|TSNPDCL|\bWATER\b|\bGAS\b|NETFLIX|SPOTIFY|YOUTUBE|GOOGLE ?PLAY|APPLE\.COM|PRIME|HOTSTAR|ANTHROPIC|OPENAI|INSURANCE|LIC\b|POLICY",
+        "out",
+        "bills",
+    ),
     (r"NATURALS|SALON|SPA\b|BARBER|GROOM", "out", "personal"),
     (r"BOOKMYSHOW|PVR|INOX|CINEPOLIS|DISTRICT|STEAM|PLAYSTATION", "out", "fun"),
 ]
@@ -67,7 +88,11 @@ _BUILTIN = [(re.compile(p, re.I), d, c) for p, d, c in BUILTIN]
 # data/manual/category_rules.json and run before these; see personal_rules().
 SQUASHED = [
     (r"ROPPEN|RAPIDO", "out", "transport"),  # Roppen Transportation = Rapido
-    (r"REVSWEEP|SWEEPFROM|TRFTOFD", None, "transfer"),  # money moving between savings and your own FD
+    (
+        r"REVSWEEP|SWEEPFROM|TRFTOFD",
+        None,
+        "transfer",
+    ),  # money moving between savings and your own FD
 ]
 _SQUASHED = [(re.compile(p, re.I), d, c) for p, d, c in SQUASHED]
 
@@ -86,10 +111,12 @@ _NOT_A_PERSON = re.compile(
 _UPI_HASH = re.compile(r"^(PTM|ICI|HDF|AXI|SBI|IBL)[0-9a-f]{20,}", re.I)
 _UPI_HANDLE = re.compile(r"paytm|okicici|okaxis|oksbi|okhdfcbank|ybl|postbank", re.I)
 
+
 def _has_name(payee):
     """True if the payee has a real name in it, not just a phone number or a ref."""
     s = _UPI_HANDLE.sub("", _UPI_HASH.sub("", payee or ""))
     return sum(c.isalpha() for c in s) >= 3
+
 
 # Categories that only make sense for money coming in.
 _IN_ONLY = {"income", "loan"}
@@ -109,7 +136,9 @@ def personal_rules(path=None):
     if cached and cached[0] == mtime:
         return cached[1]
     data = json.loads(path.read_text())
-    rules = [(re.compile(r["pattern"], re.I), r.get("direction"), r["category"])
-             for r in data.get("rules", [])]
+    rules = [
+        (re.compile(r["pattern"], re.I), r.get("direction"), r["category"])
+        for r in data.get("rules", [])
+    ]
     _personal_cache[path] = (mtime, rules)
     return rules

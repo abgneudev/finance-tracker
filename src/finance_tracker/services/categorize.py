@@ -12,6 +12,7 @@ rebuilding the database from the PDFs never loses them.
 Each category has a kind. Only "spend" counts as spending; the rest is money
 coming in, being saved, or moving between your own pockets.
 """
+
 import json
 import re
 from pathlib import Path
@@ -38,8 +39,12 @@ CATEGORIES_FILE = config.CATEGORIES_FILE
 
 def txn_key(t):
     """Stable id for one transaction, the same one the database uses to dedupe."""
-    return "|".join(str(x) for x in txn_identity(
-        t["account"], t["date"], t["debit"], t["credit"], t["balance"], t["ref"]))
+    return "|".join(
+        str(x)
+        for x in txn_identity(
+            t["account"], t["date"], t["debit"], t["credit"], t["balance"], t["ref"]
+        )
+    )
 
 
 def load_user(path=CATEGORIES_FILE):
@@ -48,7 +53,7 @@ def load_user(path=CATEGORIES_FILE):
     except FileNotFoundError:
         data = {}
     data.setdefault("payees", {})  # payee (lowercase) -> category
-    data.setdefault("one", {})     # txn_key -> category
+    data.setdefault("one", {})  # txn_key -> category
     return data
 
 
@@ -63,7 +68,9 @@ def payee_key(payee):
 def builtin(t, refunded_refs=frozenset()):
     """The obvious cases. Returns a category id or None."""
     amount = t["debit"] or t["credit"]
-    if amount <= 100:  # ₹1 or less (amounts are in paise): account verification pings, not real money
+    if (
+        amount <= 100
+    ):  # ₹1 or less (amounts are in paise): account verification pings, not real money
         return "ignore"
     if t["credit"] and t["ref"] and t["ref"] in refunded_refs:
         return "ignore"  # money coming back for an earlier debit with the same UPI ref
@@ -77,8 +84,12 @@ def builtin(t, refunded_refs=frozenset()):
         if (d is None or d == direction) and rx.search(text):
             return cat
     payee = t["payee"] or ""
-    if (direction == "out" and RIDE_MIN <= amount <= RIDE_MAX and _has_name(payee)
-            and not _NOT_A_PERSON.search(re.sub(r"\s+", "", payee))):
+    if (
+        direction == "out"
+        and RIDE_MIN <= amount <= RIDE_MAX
+        and _has_name(payee)
+        and not _NOT_A_PERSON.search(re.sub(r"\s+", "", payee))
+    ):
         return "transport"
     if direction == "in":
         return "income"  # anything coming in that no rule above claimed

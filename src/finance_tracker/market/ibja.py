@@ -1,4 +1,5 @@
 """Gold benchmark rate from IBJA (ibjarates.com)."""
+
 import re
 import urllib.request
 from datetime import datetime
@@ -23,7 +24,9 @@ def parse_ibja(html, purity="999"):
     best = None
     rows = re.finditer(
         r'data-label="(AM|PM)"[^>]*>\s*<strong>\s*(\d{2}/\d{2}/\d{4})\s*</strong>\s*</td>(.*?)</tr>',
-        html, re.S)
+        html,
+        re.S,
+    )
     for m in rows:
         cells = dict(re.findall(r'data-label="([^"]+)"[^>]*>\s*([\d.]+)\s*<', m.group(3)))
         value = cells.get(f"Gold {purity}")
@@ -36,8 +39,13 @@ def parse_ibja(html, purity="999"):
     if best is None:
         raise ValueError("couldn't find IBJA gold rates on the page (layout may have changed)")
     (day, is_pm), per_10g = best
-    return {"per_gram": paise(per_10g / 10), "as_of": day.isoformat(),
-            "session": "PM" if is_pm else "AM", "source": "IBJA", "purity": purity}
+    return {
+        "per_gram": paise(per_10g / 10),
+        "as_of": day.isoformat(),
+        "session": "PM" if is_pm else "AM",
+        "source": "IBJA",
+        "purity": purity,
+    }
 
 
 def fetch_rate(purity, timeout):

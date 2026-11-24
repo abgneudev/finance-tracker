@@ -1,5 +1,6 @@
 """Writing files the app keeps. Every JSON file write goes through write_json,
 so it can be encrypted in one place later."""
+
 import json
 from pathlib import Path
 

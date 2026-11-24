@@ -1,4 +1,5 @@
 """Characterization tests for investments: lock in today's behaviour."""
+
 import json
 import sys
 import urllib.request
@@ -18,25 +19,31 @@ from finance_tracker.storage import db, holdings
 # ---------------------------------------------------------------- helpers
 
 
-@pytest.mark.parametrize("amount, expected", [
-    (10, 1000),
-    ("12.34", 1234),
-    ("12.345", 1234),   # half-way rounds to even
-    ("12.355", 1236),
-    (Decimal("0.005"), 0),
-    (7123.4, 712340),
-])
+@pytest.mark.parametrize(
+    "amount, expected",
+    [
+        (10, 1000),
+        ("12.34", 1234),
+        ("12.345", 1234),  # half-way rounds to even
+        ("12.355", 1236),
+        (Decimal("0.005"), 0),
+        (7123.4, 712340),
+    ],
+)
 def test_paise(amount, expected):
     assert convert.paise(amount) == expected
 
 
-@pytest.mark.parametrize("value, expected", [
-    (date(2024, 3, 5), "2024-03-05"),
-    (datetime(2024, 3, 5, 18, 30), "2024-03-05"),
-    ("2024-03-05", "2024-03-05"),
-    ("05-Mar-2024", "2024-03-05"),
-    (" 05-March-2024 ", "2024-03-05"),
-])
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        (date(2024, 3, 5), "2024-03-05"),
+        (datetime(2024, 3, 5, 18, 30), "2024-03-05"),
+        ("2024-03-05", "2024-03-05"),
+        ("05-Mar-2024", "2024-03-05"),
+        (" 05-March-2024 ", "2024-03-05"),
+    ],
+)
 def test_iso(value, expected):
     assert convert.any_date_to_iso(value) == expected
 
@@ -52,33 +59,72 @@ def test_iso_rejects_other_formats():
 def cams_data(warnings=()):
     def scheme(name, amfi, close, cost):
         return SimpleNamespace(
-            scheme=name, isin="INF000A01" + amfi[-3:], amfi=amfi, type="EQUITY", close=close,
-            valuation=SimpleNamespace(cost=cost, nav=Decimal("120.00"), date=date(2024, 3, 31),
-                                      value=Decimal(close) * Decimal("120.00")))
+            scheme=name,
+            isin="INF000A01" + amfi[-3:],
+            amfi=amfi,
+            type="EQUITY",
+            close=close,
+            valuation=SimpleNamespace(
+                cost=cost,
+                nav=Decimal("120.00"),
+                date=date(2024, 3, 31),
+                value=Decimal(close) * Decimal("120.00"),
+            ),
+        )
+
     return SimpleNamespace(
         file_type=SimpleNamespace(value="CAMS"),
         parse_warnings=list(warnings),
         statement_period=SimpleNamespace(from_="01-Jan-2024", to="31-Mar-2024"),
-        folios=[SimpleNamespace(folio="1111111/11", schemes=[
-            scheme("Example Bluechip Fund", "100001", Decimal("10.000"), Decimal("1000.00")),
-            scheme("Example Redeemed Fund", "100009", Decimal("0"), Decimal("500.00")),
-            scheme("Example Gift Fund", "100003", Decimal("1.500"), None),
-        ])],
+        folios=[
+            SimpleNamespace(
+                folio="1111111/11",
+                schemes=[
+                    scheme(
+                        "Example Bluechip Fund", "100001", Decimal("10.000"), Decimal("1000.00")
+                    ),
+                    scheme("Example Redeemed Fund", "100009", Decimal("0"), Decimal("500.00")),
+                    scheme("Example Gift Fund", "100003", Decimal("1.500"), None),
+                ],
+            )
+        ],
     )
 
 
 def cdsl_data():
     acct = SimpleNamespace(
         mutual_funds=[
-            SimpleNamespace(name=None, isin="INF000A01DD4", amfi="100004", folio="3333333/33",
-                            type="DEBT", balance=Decimal("5.000"), total_cost=Decimal("400.00"),
-                            nav=Decimal("100.00"), value=Decimal("500.00")),
-            SimpleNamespace(name="Example Empty Fund", isin="INF000A01EE5", amfi="100005",
-                            folio="4", type="DEBT", balance=0, total_cost=None, nav=1, value=0),
+            SimpleNamespace(
+                name=None,
+                isin="INF000A01DD4",
+                amfi="100004",
+                folio="3333333/33",
+                type="DEBT",
+                balance=Decimal("5.000"),
+                total_cost=Decimal("400.00"),
+                nav=Decimal("100.00"),
+                value=Decimal("500.00"),
+            ),
+            SimpleNamespace(
+                name="Example Empty Fund",
+                isin="INF000A01EE5",
+                amfi="100005",
+                folio="4",
+                type="DEBT",
+                balance=0,
+                total_cost=None,
+                nav=1,
+                value=0,
+            ),
         ],
         equities=[
-            SimpleNamespace(name="EXAMPLE INDUSTRIES LTD", isin="INE000X01011", num_shares=3,
-                            price=Decimal("2500.50"), value=Decimal("7501.50")),
+            SimpleNamespace(
+                name="EXAMPLE INDUSTRIES LTD",
+                isin="INE000X01011",
+                num_shares=3,
+                price=Decimal("2500.50"),
+                value=Decimal("7501.50"),
+            ),
             SimpleNamespace(name="SOLD LTD", isin="INE000X01029", num_shares=0, price=1, value=0),
         ],
         bonds=[
@@ -88,7 +134,8 @@ def cdsl_data():
     )
     no_bonds_attr = SimpleNamespace(mutual_funds=[], equities=[])
     return SimpleNamespace(
-        file_type="CDSL", parse_warnings=None,
+        file_type="CDSL",
+        parse_warnings=None,
         statement_period=SimpleNamespace(from_=None, to=date(2024, 3, 31)),
         accounts=[acct, no_bonds_attr],
     )
@@ -117,12 +164,32 @@ def test_parse_cas_cams(fake_casparser):
         "period_from": "2024-01-01",
         "period_to": "2024-03-31",
         "holdings": [
-            {"kind": "mf", "name": "Example Bluechip Fund", "isin": "INF000A01001", "amfi": "100001",
-             "folio": "1111111/11", "fund_type": "EQUITY", "quantity": "10.000", "cost": 100000,
-             "price": "120.00", "price_date": "2024-03-31", "value": 120000},
-            {"kind": "mf", "name": "Example Gift Fund", "isin": "INF000A01003", "amfi": "100003",
-             "folio": "1111111/11", "fund_type": "EQUITY", "quantity": "1.500", "cost": None,
-             "price": "120.00", "price_date": "2024-03-31", "value": 18000},
+            {
+                "kind": "mf",
+                "name": "Example Bluechip Fund",
+                "isin": "INF000A01001",
+                "amfi": "100001",
+                "folio": "1111111/11",
+                "fund_type": "EQUITY",
+                "quantity": "10.000",
+                "cost": 100000,
+                "price": "120.00",
+                "price_date": "2024-03-31",
+                "value": 120000,
+            },
+            {
+                "kind": "mf",
+                "name": "Example Gift Fund",
+                "isin": "INF000A01003",
+                "amfi": "100003",
+                "folio": "1111111/11",
+                "fund_type": "EQUITY",
+                "quantity": "1.500",
+                "cost": None,
+                "price": "120.00",
+                "price_date": "2024-03-31",
+                "value": 18000,
+            },
         ],
     }
 
@@ -134,21 +201,52 @@ def test_parse_cas_cdsl(fake_casparser):
     assert out["period_from"] is None
     assert out["period_to"] == "2024-03-31"
     assert out["holdings"] == [
-        {"kind": "mf", "name": "INF000A01DD4", "isin": "INF000A01DD4", "amfi": "100004",
-         "folio": "3333333/33", "fund_type": "DEBT", "quantity": "5.000", "cost": 40000,
-         "price": "100.00", "price_date": "2024-03-31", "value": 50000},
-        {"kind": "equity", "name": "EXAMPLE INDUSTRIES LTD", "isin": "INE000X01011", "amfi": None,
-         "folio": None, "fund_type": None, "quantity": "3", "cost": None,
-         "price": "2500.50", "price_date": "2024-03-31", "value": 750150},
-        {"kind": "bond", "name": "IN0000000001", "isin": "IN0000000001", "amfi": None,
-         "folio": None, "fund_type": None, "quantity": "2", "cost": None,
-         "price": "1025", "price_date": "2024-03-31", "value": 205000},
+        {
+            "kind": "mf",
+            "name": "INF000A01DD4",
+            "isin": "INF000A01DD4",
+            "amfi": "100004",
+            "folio": "3333333/33",
+            "fund_type": "DEBT",
+            "quantity": "5.000",
+            "cost": 40000,
+            "price": "100.00",
+            "price_date": "2024-03-31",
+            "value": 50000,
+        },
+        {
+            "kind": "equity",
+            "name": "EXAMPLE INDUSTRIES LTD",
+            "isin": "INE000X01011",
+            "amfi": None,
+            "folio": None,
+            "fund_type": None,
+            "quantity": "3",
+            "cost": None,
+            "price": "2500.50",
+            "price_date": "2024-03-31",
+            "value": 750150,
+        },
+        {
+            "kind": "bond",
+            "name": "IN0000000001",
+            "isin": "IN0000000001",
+            "amfi": None,
+            "folio": None,
+            "fund_type": None,
+            "quantity": "2",
+            "cost": None,
+            "price": "1025",
+            "price_date": "2024-03-31",
+            "value": 205000,
+        },
     ]
 
 
 def test_parse_cas_no_password_works(fake_casparser):
-    with pytest.raises(ValueError, match="could not open CAS with any configured password: "
-                                         "bad password wrong"):
+    with pytest.raises(
+        ValueError, match="could not open CAS with any configured password: bad password wrong"
+    ):
         cas.parse_cas("x.pdf", ["wrong"])
     with pytest.raises(ValueError, match="any configured password: None"):
         cas.parse_cas("x.pdf", [None, ""])
@@ -175,14 +273,33 @@ def test_save_cas_and_duplicate(conn):
     data = sample_cas()
     cas_id, count = holdings.save_cas(conn, data, "data/raw/x.pdf", "msg-1")
     assert count == 2
-    assert conn.execute("SELECT message_id, source, period_from, period_to, raw_pdf_path "
-                        "FROM cas_statements").fetchall() == [
-        ("msg-1", "CAMS", "2024-01-01", "2024-03-31", "data/raw/x.pdf")]
-    rows = conn.execute("SELECT cas_id, kind, name, amfi, quantity, cost, price, value "
-                        "FROM holdings ORDER BY id").fetchall()
+    assert conn.execute(
+        "SELECT message_id, source, period_from, period_to, raw_pdf_path FROM cas_statements"
+    ).fetchall() == [("msg-1", "CAMS", "2024-01-01", "2024-03-31", "data/raw/x.pdf")]
+    rows = conn.execute(
+        "SELECT cas_id, kind, name, amfi, quantity, cost, price, value FROM holdings ORDER BY id"
+    ).fetchall()
     assert rows == [
-        (cas_id, "mf", "Example Bluechip Fund - Direct Growth", "100001", "10.000", 100000, "120.00", 120000),
-        (cas_id, "mf", "Example Liquid Fund - Direct Growth", "100002", "2.500", 500000, "2100.00", 525000),
+        (
+            cas_id,
+            "mf",
+            "Example Bluechip Fund - Direct Growth",
+            "100001",
+            "10.000",
+            100000,
+            "120.00",
+            120000,
+        ),
+        (
+            cas_id,
+            "mf",
+            "Example Liquid Fund - Direct Growth",
+            "100002",
+            "2.500",
+            500000,
+            "2100.00",
+            525000,
+        ),
     ]
     assert holdings.save_cas(conn, data, "data/raw/x.pdf", "msg-2") is None  # same source + period
 
@@ -227,7 +344,9 @@ def test_update_prices(conn, monkeypatch):
     assert amfi.update_prices(conn) == 2
     assert seen == [(amfi.AMFI_NAV_URL, "finance-tracker", 30)]
     assert conn.execute("SELECT * FROM nav_prices ORDER BY amfi").fetchall() == [
-        ("100001", "2024-03-22", "125.5000"), ("100002", "2024-03-22", "2105.1234")]
+        ("100001", "2024-03-22", "125.5000"),
+        ("100002", "2024-03-22", "2105.1234"),
+    ]
 
 
 # ---------------------------------------------------------------- IBJA
@@ -247,12 +366,22 @@ IBJA_HTML = """
 
 def test_parse_ibja_newest_day_prefers_pm():
     assert ibja.parse_ibja(IBJA_HTML, "916") == {
-        "per_gram": 601000, "as_of": "2024-03-22", "session": "PM", "source": "IBJA", "purity": "916"}
+        "per_gram": 601000,
+        "as_of": "2024-03-22",
+        "session": "PM",
+        "source": "IBJA",
+        "purity": "916",
+    }
 
 
 def test_parse_ibja_falls_back_to_am_when_pm_missing():
     assert ibja.parse_ibja(IBJA_HTML) == {
-        "per_gram": 655000, "as_of": "2024-03-22", "session": "AM", "source": "IBJA", "purity": "999"}
+        "per_gram": 655000,
+        "as_of": "2024-03-22",
+        "session": "AM",
+        "source": "IBJA",
+        "purity": "999",
+    }
 
 
 def test_parse_ibja_layout_changed():
@@ -287,11 +416,14 @@ def test_assets_file_format(isolated):
     assert not isolated.assets_file.with_suffix(".tmp").exists()
 
 
-@pytest.mark.parametrize("args, message", [
-    (("2024-03-01", "0", "100"), "grams must be more than 0"),
-    (("2024-03-01", "1", "-1"), "amount can't be negative"),
-    (("03/01/2024", "1", "100"), "unrecognised date"),
-])
+@pytest.mark.parametrize(
+    "args, message",
+    [
+        (("2024-03-01", "0", "100"), "grams must be more than 0"),
+        (("2024-03-01", "1", "-1"), "amount can't be negative"),
+        (("03/01/2024", "1", "100"), "unrecognised date"),
+    ],
+)
 def test_add_gold_rejects_bad_input(isolated, args, message):
     with pytest.raises(ValueError, match=message):
         gold.add_gold(*args)
@@ -301,7 +433,11 @@ def test_add_gold_rejects_bad_input(isolated, args, message):
 def test_set_gold_rate(isolated):
     gold.set_gold_rate("6500.5", as_of="2024-03-22")
     assert gold.load_assets()["gold_rate"] == {
-        "per_gram": 650050, "as_of": "2024-03-22", "source": "manual", "purity": "999"}
+        "per_gram": 650050,
+        "as_of": "2024-03-22",
+        "source": "manual",
+        "purity": "999",
+    }
     gold.set_gold_rate(6000)
     assert gold.load_assets()["gold_rate"]["as_of"] == date.today().isoformat()
     with pytest.raises(ValueError, match="gold rate must be more than 0"):

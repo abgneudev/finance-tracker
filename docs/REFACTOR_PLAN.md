@@ -37,7 +37,7 @@ Every DB connection, PDF write and JSON write goes through one function each (fo
 13. DONE. Split index.html -> html, css, js in web/static/. D
 14. DONE. Dev scripts -> scripts/dev/
 15. DONE. Entry points ft-poll, ft-web. Add Treasury.vbs to scripts/windows/ (ask me for it), point it at the new entry point, remove root wrappers. Update README.
-16. ruff format, own commit
+16. DONE. ruff format, own commit
 Steps 14-16 can run in one session.
 
 ## Fix later (after phase 1)
@@ -52,5 +52,5 @@ Phase 2, security: app password (hashed), encrypted DB (SQLCipher), encrypted PD
 Phase 3, redesign: keep terminal theme, make it feel like a personal tool, not a dashboard.
 
 ## Progress
-Step 15 done (ft-poll / ft-web console scripts; root wrappers removed; files.py -> finance_tracker/files.py; investments/db CLIs -> cli/investments.py, cli/statement.py; SYNC and price refresh run `python -m`; scripts/windows/Treasury.vbs runs ft-web --app; README rewritten and read-only again; tests import the package directly).
-Next: step 16
+Phase 1 done. Step 16: ruff format on all Python (AST-identical; A, B, C, E unchanged). 32 ruff check findings left (mostly E501).
+Next: fix-later list, then phase 2.

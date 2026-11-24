@@ -1,10 +1,11 @@
 """App mode (ft-web --app, used by Treasury.vbs): stop by itself once the window is closed."""
+
 import threading
 import time
 
 from finance_tracker import config
 
-SYNC_LOCK = threading.Lock()   # one sync at a time; app mode never stops mid-sync
+SYNC_LOCK = threading.Lock()  # one sync at a time; app mode never stops mid-sync
 IDLE_LIMIT = config.APP_IDLE_LIMIT  # minimised windows poll slowly
 BYE_GRACE = config.APP_BYE_GRACE
 ACTIVITY = {"last": time.time(), "bye": None, "hold_until": 0}

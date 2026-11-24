@@ -3,6 +3,7 @@
 Everything here is invented. Never copy real statement data, names,
 account numbers, UPI IDs or amounts into this folder: it is committed to git.
 """
+
 import base64
 import io
 import json
@@ -12,25 +13,43 @@ FAKE_TXN_ID = "FAK" + "a1b2c3d4e5f60718293a4b5c6d7e8f90"
 assert len(FAKE_TXN_ID) == 35
 
 
-def txn(row_no, date, balance, debit=0, credit=0, counterparty=None,
-        description="NEFT/EXAMPLE", ref_no=None):
+def txn(
+    row_no,
+    date,
+    balance,
+    debit=0,
+    credit=0,
+    counterparty=None,
+    description="NEFT/EXAMPLE",
+    ref_no=None,
+):
     """One parsed transaction, as statement_parser returns it."""
     return {
-        "row_no": row_no, "txn_date": date, "ref_no": ref_no,
-        "counterparty": counterparty, "description": description, "mode": None,
-        "debit": debit, "credit": credit, "balance": balance,
+        "row_no": row_no,
+        "txn_date": date,
+        "ref_no": ref_no,
+        "counterparty": counterparty,
+        "description": description,
+        "mode": None,
+        "debit": debit,
+        "credit": credit,
+        "balance": balance,
     }
 
 
-def statement(txns, account_last4="4321", start="2024-02-01", end="2024-03-31",
-              opening=None, bank="ICICI"):
+def statement(
+    txns, account_last4="4321", start="2024-02-01", end="2024-03-31", opening=None, bank="ICICI"
+):
     """One parsed statement, as statement_parser returns it."""
     if opening is None:
         first = txns[0]
         opening = first["balance"] + first["debit"] - first["credit"]
     return {
-        "bank": bank, "layout": "estatement", "account_last4": account_last4,
-        "period_start": start, "period_end": end,
+        "bank": bank,
+        "layout": "estatement",
+        "account_last4": account_last4,
+        "period_start": start,
+        "period_end": end,
         "opening_balance": opening,
         "closing_balance": txns[-1]["balance"] if txns else opening,
         "transactions": txns,
@@ -39,34 +58,81 @@ def statement(txns, account_last4="4321", start="2024-02-01", end="2024-03-31",
 
 def sample_statement():
     """A small two-month statement for account 4321 (balances add up)."""
-    return statement([
-        txn(1, "2024-02-28", 100000, credit=100000, counterparty="ACME TECH PVT LTD",
-            description="NEFT/ACME TECH PVT LTD/SALARY"),
-        txn(2, "2024-03-03", 90000, debit=10000, counterparty="SUNRISE RESTAURANT",
-            description="UPI/SUNRISE/sunrise@okfakebank/Dinner/FAKE BANK/400000000001/x",
-            ref_no="400000000001"),
-        txn(3, "2024-03-03", 85000, debit=5000, counterparty="GREENLEAF SUPERMARKET",
-            description="UPI/GREENLEAF/greenleaf@okfakebank/Food/FAKE BANK/400000000002/x",
-            ref_no="400000000002"),
-        txn(4, "2024-03-05", 95000, credit=10000, counterparty="SUNRISE RESTAURANT",
-            description="UPI/SUNRISE/sunrise@okfakebank/Refund/FAKE BANK/400000000001/x",
-            ref_no="400000000001"),
-    ], opening=0)
+    return statement(
+        [
+            txn(
+                1,
+                "2024-02-28",
+                100000,
+                credit=100000,
+                counterparty="ACME TECH PVT LTD",
+                description="NEFT/ACME TECH PVT LTD/SALARY",
+            ),
+            txn(
+                2,
+                "2024-03-03",
+                90000,
+                debit=10000,
+                counterparty="SUNRISE RESTAURANT",
+                description="UPI/SUNRISE/sunrise@okfakebank/Dinner/FAKE BANK/400000000001/x",
+                ref_no="400000000001",
+            ),
+            txn(
+                3,
+                "2024-03-03",
+                85000,
+                debit=5000,
+                counterparty="GREENLEAF SUPERMARKET",
+                description="UPI/GREENLEAF/greenleaf@okfakebank/Food/FAKE BANK/400000000002/x",
+                ref_no="400000000002",
+            ),
+            txn(
+                4,
+                "2024-03-05",
+                95000,
+                credit=10000,
+                counterparty="SUNRISE RESTAURANT",
+                description="UPI/SUNRISE/sunrise@okfakebank/Refund/FAKE BANK/400000000001/x",
+                ref_no="400000000001",
+            ),
+        ],
+        opening=0,
+    )
 
 
 def sample_cas(period_to="2024-03-31"):
     """A made-up CAS snapshot with one equity fund and one liquid fund."""
     return {
-        "source": "CAMS", "period_from": "2024-01-01", "period_to": period_to,
+        "source": "CAMS",
+        "period_from": "2024-01-01",
+        "period_to": period_to,
         "holdings": [
-            {"kind": "mf", "name": "Example Bluechip Fund - Direct Growth", "isin": "INF000A01AA1",
-             "amfi": "100001", "folio": "1111111/11", "fund_type": "EQUITY",
-             "quantity": "10.000", "cost": 100000, "price": "120.00",
-             "price_date": period_to, "value": 120000},
-            {"kind": "mf", "name": "Example Liquid Fund - Direct Growth", "isin": "INF000A01BB2",
-             "amfi": "100002", "folio": "2222222/22", "fund_type": "DEBT",
-             "quantity": "2.500", "cost": 500000, "price": "2100.00",
-             "price_date": period_to, "value": 525000},
+            {
+                "kind": "mf",
+                "name": "Example Bluechip Fund - Direct Growth",
+                "isin": "INF000A01AA1",
+                "amfi": "100001",
+                "folio": "1111111/11",
+                "fund_type": "EQUITY",
+                "quantity": "10.000",
+                "cost": 100000,
+                "price": "120.00",
+                "price_date": period_to,
+                "value": 120000,
+            },
+            {
+                "kind": "mf",
+                "name": "Example Liquid Fund - Direct Growth",
+                "isin": "INF000A01BB2",
+                "amfi": "100002",
+                "folio": "2222222/22",
+                "fund_type": "DEBT",
+                "quantity": "2.500",
+                "cost": 500000,
+                "price": "2100.00",
+                "price_date": period_to,
+                "value": 525000,
+            },
         ],
     }
 
@@ -82,6 +148,7 @@ class FakeResponse(io.BytesIO):
 
 
 # ---------------------------------------------------------------- Gmail ----
+
 
 def b64(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).decode()

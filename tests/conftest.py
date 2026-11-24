@@ -4,6 +4,7 @@ Every test runs isolated: no network, no subprocesses, and the files the app
 normally reads from data/ are redirected to a temporary folder, so a test can
 never read or change your real data.
 """
+
 import subprocess
 import urllib.request
 from types import SimpleNamespace
@@ -32,7 +33,8 @@ def _redirect_defaults(monkeypatch, module, real, fake):
         defaults = getattr(obj, "__defaults__", None)
         if callable(obj) and defaults and any(d == real for d in defaults):
             monkeypatch.setattr(
-                obj, "__defaults__", tuple(fake if d == real else d for d in defaults))
+                obj, "__defaults__", tuple(fake if d == real else d for d in defaults)
+            )
 
 
 @pytest.fixture(autouse=True)
@@ -50,14 +52,25 @@ def isolated(tmp_path, monkeypatch):
     db_path = tmp_path / "test.db"
     monkeypatch.setenv("DB_PATH", str(db_path))
     monkeypatch.setenv("RAW_PDF_DIR", str(tmp_path / "raw"))
-    for var in ("STATEMENT_PASSWORD", "CAS_PASSWORD", "CDSL_CAS_PASSWORD", "CAS_QUERY",
-                "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "POLL_INTERVAL"):
+    for var in (
+        "STATEMENT_PASSWORD",
+        "CAS_PASSWORD",
+        "CDSL_CAS_PASSWORD",
+        "CAS_QUERY",
+        "GOOGLE_CLIENT_ID",
+        "GOOGLE_CLIENT_SECRET",
+        "POLL_INTERVAL",
+    ):
         monkeypatch.delenv(var, raising=False)
 
     monkeypatch.setattr(urllib.request, "urlopen", _no_network)
     monkeypatch.setattr(subprocess, "run", _no_process)
     monkeypatch.setattr(subprocess, "Popen", _no_process)
 
-    return SimpleNamespace(tmp=tmp_path, db_path=db_path,
-                           categories_file=categories_file, assets_file=assets_file,
-                           rules_file=manual / "category_rules.json")
+    return SimpleNamespace(
+        tmp=tmp_path,
+        db_path=db_path,
+        categories_file=categories_file,
+        assets_file=assets_file,
+        rules_file=manual / "category_rules.json",
+    )

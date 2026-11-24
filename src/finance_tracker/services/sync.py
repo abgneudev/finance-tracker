@@ -6,6 +6,7 @@ write. tests/unit/test_sync_summary.py feeds exact sample lines through here.
 
 Both background programs are started as `python -m <module>` from the project folder.
 """
+
 import re
 import subprocess
 import sys
@@ -25,7 +26,11 @@ def run_sync():
     """
     proc = subprocess.run(
         [sys.executable, "-m", "finance_tracker.cli.poll", "--once"],
-        cwd=HERE, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=config.SYNC_TIMEOUT,
+        cwd=HERE,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=config.SYNC_TIMEOUT,
     )
     return read_sync_output(proc.stdout + proc.stderr, proc.returncode)
 
@@ -50,6 +55,9 @@ def read_sync_output(out, returncode):
 def refresh_prices_in_background():
     """On startup, fetch today's fund prices (quietly, in its own process)."""
     subprocess.Popen(
-        [sys.executable, "-m", "finance_tracker.cli.investments", "--prices"], cwd=HERE,
-        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        [sys.executable, "-m", "finance_tracker.cli.investments", "--prices"],
+        cwd=HERE,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
     )

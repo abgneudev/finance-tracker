@@ -1,4 +1,5 @@
 """Characterization tests for the web app (ft-web): business logic, sync log reading, and the HTTP API."""
+
 import http.client
 import io
 import json
@@ -30,10 +31,27 @@ def fill_db(path):
     conn = db.connect(path)
     holdings.ensure_schema(conn)
     db.save_statement(conn, sample_statement(), "a.pdf")
-    db.save_statement(conn, statement([
-        txn(1, "2024-03-10", 500000, credit=500000, counterparty=None, description="NEFT/UNNAMED"),
-        txn(2, "2024-03-11", 499000, debit=1000, counterparty=None, description="ATM/CASH"),
-    ], account_last4="8765", start="2024-03-01", end="2024-03-31", opening=0), "b.pdf")
+    db.save_statement(
+        conn,
+        statement(
+            [
+                txn(
+                    1,
+                    "2024-03-10",
+                    500000,
+                    credit=500000,
+                    counterparty=None,
+                    description="NEFT/UNNAMED",
+                ),
+                txn(2, "2024-03-11", 499000, debit=1000, counterparty=None, description="ATM/CASH"),
+            ],
+            account_last4="8765",
+            start="2024-03-01",
+            end="2024-03-31",
+            opening=0,
+        ),
+        "b.pdf",
+    )
     holdings.save_cas(conn, sample_cas(), "cas.pdf")
     with conn:
         conn.execute("INSERT INTO nav_prices VALUES ('100001', '2024-04-05', '131.00')")
@@ -47,7 +65,15 @@ def fill_db(path):
 def test_server_settings():
     assert guards.ALLOWED_HOSTS == {f"localhost:{guards.PORT}", f"127.0.0.1:{guards.PORT}"}
     assert (app_mode.IDLE_LIMIT, app_mode.BYE_GRACE) == (300, 10)
-    assert routes.PAGE == Path(__file__).resolve().parents[2] / "src" / "finance_tracker" / "web" / "static" / "index.html"
+    assert (
+        routes.PAGE
+        == Path(__file__).resolve().parents[2]
+        / "src"
+        / "finance_tracker"
+        / "web"
+        / "static"
+        / "index.html"
+    )
 
 
 def test_db_path_default(monkeypatch):
@@ -72,14 +98,17 @@ def test_db_stamp_changes_with_any_watched_file(isolated):
 # ------------------------------------------------------------- category
 
 
-@pytest.mark.parametrize("kind, fund_type, name, expected", [
-    ("equity", None, "EXAMPLE LTD", "STOCKS"),
-    ("bond", None, "Example Bond", "BONDS"),
-    ("mf", "DEBT", "Example Liquid Fund", "LIQUID"),
-    ("mf", "EQUITY", "Example Bluechip Fund", "EQUITY"),
-    ("mf", "hybrid", "Example Balanced Fund", "HYBRID"),
-    ("mf", None, None, "OTHER"),
-])
+@pytest.mark.parametrize(
+    "kind, fund_type, name, expected",
+    [
+        ("equity", None, "EXAMPLE LTD", "STOCKS"),
+        ("bond", None, "Example Bond", "BONDS"),
+        ("mf", "DEBT", "Example Liquid Fund", "LIQUID"),
+        ("mf", "EQUITY", "Example Bluechip Fund", "EQUITY"),
+        ("mf", "hybrid", "Example Balanced Fund", "HYBRID"),
+        ("mf", None, None, "OTHER"),
+    ],
+)
 def test_asset_category(kind, fund_type, name, expected):
     assert portfolio.category(kind, fund_type, name) == expected
 
@@ -93,17 +122,31 @@ def entry(category, debit=0, credit=0):
 
 def test_cash_split():
     ledger = [
-        entry("food", debit=10000), entry("food", credit=2000), entry("groceries", debit=5000),
-        entry("income", credit=100000), entry("income", debit=1000),
+        entry("food", debit=10000),
+        entry("food", credit=2000),
+        entry("groceries", debit=5000),
+        entry("income", credit=100000),
+        entry("income", debit=1000),
         entry("invest", debit=50000),
-        entry("transfer", credit=3000), entry("card", debit=4000),
+        entry("transfer", credit=3000),
+        entry("card", debit=4000),
         entry("ignore", credit=500),
-        entry("loan", credit=200000), entry("repay", debit=7000),
-        entry(None, debit=300), entry(None, credit=700),
+        entry("loan", credit=200000),
+        entry("repay", debit=7000),
+        entry(None, debit=300),
+        entry(None, credit=700),
     ]
     assert cashflow.cash_split(ledger) == {
-        "split": {"income": 99000, "spend": 13000, "invest": 50000, "transfer": 1000,
-                  "ignore": -500, "loan": -193000, "unsorted_out": 300, "unsorted_in": 700},
+        "split": {
+            "income": 99000,
+            "spend": 13000,
+            "invest": 50000,
+            "transfer": 1000,
+            "ignore": -500,
+            "loan": -193000,
+            "unsorted_out": 300,
+            "unsorted_in": 700,
+        },
         "by_cat": [{"id": "food", "total": 8000}, {"id": "groceries", "total": 5000}],
         "review": 2,
     }
@@ -111,26 +154,59 @@ def test_cash_split():
 
 def test_cash_split_empty():
     assert cashflow.cash_split([]) == {
-        "split": {"income": 0, "spend": 0, "invest": 0, "transfer": 0, "ignore": 0, "loan": 0,
-                  "unsorted_out": 0, "unsorted_in": 0},
-        "by_cat": [], "review": 0,
+        "split": {
+            "income": 0,
+            "spend": 0,
+            "invest": 0,
+            "transfer": 0,
+            "ignore": 0,
+            "loan": 0,
+            "unsorted_out": 0,
+            "unsorted_in": 0,
+        },
+        "by_cat": [],
+        "review": 0,
     }
 
 
 def test_categorized_ledger(isolated):
-    rows = [("2024-03-03", "SUNRISE RESTAURANT", 10000, 0, 90000, "4321", "400000000001", "POS/X"),
-            ("2024-03-05", "SUNRISE RESTAURANT", 0, 10000, 95000, "4321", "400000000001", "POS/X"),
-            ("2024-03-06", "ASHA VERMA", 500000, 0, 1, "4321", None, "UPI/x")]
+    rows = [
+        ("2024-03-03", "SUNRISE RESTAURANT", 10000, 0, 90000, "4321", "400000000001", "POS/X"),
+        ("2024-03-05", "SUNRISE RESTAURANT", 0, 10000, 95000, "4321", "400000000001", "POS/X"),
+        ("2024-03-06", "ASHA VERMA", 500000, 0, 1, "4321", None, "UPI/x"),
+    ]
     cats.set_category("family", payee="asha verma")
     assert cashflow.categorized_ledger(rows, frozenset({"400000000001"})) == [
-        {"date": "2024-03-03", "payee": "SUNRISE RESTAURANT", "debit": 10000, "credit": 0,
-         "balance": 90000, "key": "4321|2024-03-03|10000|0|90000|400000000001",
-         "category": "food", "source": "auto"},
-        {"date": "2024-03-05", "payee": "SUNRISE RESTAURANT", "debit": 0, "credit": 10000,
-         "balance": 95000, "key": "4321|2024-03-05|0|10000|95000|400000000001",
-         "category": "ignore", "source": "auto"},
-        {"date": "2024-03-06", "payee": "ASHA VERMA", "debit": 500000, "credit": 0, "balance": 1,
-         "key": "4321|2024-03-06|500000|0|1|", "category": "family", "source": "you"},
+        {
+            "date": "2024-03-03",
+            "payee": "SUNRISE RESTAURANT",
+            "debit": 10000,
+            "credit": 0,
+            "balance": 90000,
+            "key": "4321|2024-03-03|10000|0|90000|400000000001",
+            "category": "food",
+            "source": "auto",
+        },
+        {
+            "date": "2024-03-05",
+            "payee": "SUNRISE RESTAURANT",
+            "debit": 0,
+            "credit": 10000,
+            "balance": 95000,
+            "key": "4321|2024-03-05|0|10000|95000|400000000001",
+            "category": "ignore",
+            "source": "auto",
+        },
+        {
+            "date": "2024-03-06",
+            "payee": "ASHA VERMA",
+            "debit": 500000,
+            "credit": 0,
+            "balance": 1,
+            "key": "4321|2024-03-06|500000|0|1|",
+            "category": "family",
+            "source": "you",
+        },
     ]
 
 
@@ -146,7 +222,9 @@ def test_summary_empty_db(isolated):
     db.connect(isolated.db_path).close()
     out = cashflow.summary()
     assert {k: v for k, v in out.items() if k != "stamp"} == {
-        "months": [], "accounts": [], "sync": {"ok": 0, "failed": 0, "skipped": 0, "last": None},
+        "months": [],
+        "accounts": [],
+        "sync": {"ok": 0, "failed": 0, "skipped": 0, "last": None},
         "month": None,
     }  # note: no "categories" key when there is no data
 
@@ -172,8 +250,16 @@ def test_summary_latest_month(isolated):
         ("2024-03-03", "GREENLEAF SUPERMARKET", "groceries", "auto"),
         ("2024-03-03", "SUNRISE RESTAURANT", "food", "auto"),
     ]
-    assert m["split"] == {"income": 500000, "spend": 15000, "invest": 0, "transfer": 0,
-                          "ignore": -10000, "loan": 0, "unsorted_out": 1000, "unsorted_in": 0}
+    assert m["split"] == {
+        "income": 500000,
+        "spend": 15000,
+        "invest": 0,
+        "transfer": 0,
+        "ignore": -10000,
+        "loan": 0,
+        "unsorted_out": 1000,
+        "unsorted_in": 0,
+    }
     assert m["by_cat"] == [{"id": "food", "total": 10000}, {"id": "groceries", "total": 5000}]
     assert m["review"] == 1
 
@@ -192,10 +278,20 @@ def test_summary_month_choice(isolated):
 def test_portfolio_missing_db(isolated):
     out = portfolio.portfolio()
     assert {k: v for k, v in out.items() if k != "stamp"} == {
-        "net_worth": 0, "parts": [{"label": "BANK", "value": 0}], "cash": [], "cas": None,
+        "net_worth": 0,
+        "parts": [{"label": "BANK", "value": 0}],
+        "cash": [],
+        "cas": None,
         "holdings": [],
-        "gold": {"lots": [], "grams": "0", "paid": 0, "value": 0, "rate": None, "purity": "999",
-                 "purities": ibja.GOLD_PURITIES},
+        "gold": {
+            "lots": [],
+            "grams": "0",
+            "paid": 0,
+            "value": 0,
+            "rate": None,
+            "purity": "999",
+            "purities": ibja.GOLD_PURITIES,
+        },
     }
 
 
@@ -207,27 +303,53 @@ def test_portfolio(isolated):
     out = portfolio.portfolio()
     assert out["cas"] == {"source": "CAMS", "as_of": "2024-03-31"}
     assert out["holdings"] == [
-        {"kind": "mf", "name": "Example Liquid Fund - Direct Growth", "category": "LIQUID",
-         "quantity": "2.500", "cost": 500000, "value": 525000, "price": "2100.00",
-         "price_date": "2024-03-31", "live": False},
-        {"kind": "mf", "name": "Example Bluechip Fund - Direct Growth", "category": "EQUITY",
-         "quantity": "10.000", "cost": 100000, "value": 131000, "price": "131.00",
-         "price_date": "2024-04-05", "live": True},   # revalued with the newer NAV
+        {
+            "kind": "mf",
+            "name": "Example Liquid Fund - Direct Growth",
+            "category": "LIQUID",
+            "quantity": "2.500",
+            "cost": 500000,
+            "value": 525000,
+            "price": "2100.00",
+            "price_date": "2024-03-31",
+            "live": False,
+        },
+        {
+            "kind": "mf",
+            "name": "Example Bluechip Fund - Direct Growth",
+            "category": "EQUITY",
+            "quantity": "10.000",
+            "cost": 100000,
+            "value": 131000,
+            "price": "131.00",
+            "price_date": "2024-04-05",
+            "live": True,
+        },  # revalued with the newer NAV
     ]
-    assert out["cash"] == [{"label": "ICICI ••4321", "value": 95000, "as_of": "2024-03-31"},
-                           {"label": "ICICI ••8765", "value": 499000, "as_of": "2024-03-31"}]
+    assert out["cash"] == [
+        {"label": "ICICI ••4321", "value": 95000, "as_of": "2024-03-31"},
+        {"label": "ICICI ••8765", "value": 499000, "as_of": "2024-03-31"},
+    ]
     gold_out = out["gold"]
     assert (gold_out["grams"], gold_out["paid"], gold_out["value"]) == ("12.5", 7200000, 7500000)
     assert [lot["value"] for lot in gold_out["lots"]] == [6300000, 1200000]
-    assert out["parts"] == [{"label": "BANK", "value": 594000}, {"label": "GOLD", "value": 7500000},
-                            {"label": "LIQUID", "value": 525000}, {"label": "EQUITY", "value": 131000}]
+    assert out["parts"] == [
+        {"label": "BANK", "value": 594000},
+        {"label": "GOLD", "value": 7500000},
+        {"label": "LIQUID", "value": 525000},
+        {"label": "EQUITY", "value": 131000},
+    ]
     assert out["net_worth"] == 8750000
 
 
 def test_portfolio_gold_without_rate_uses_price_paid(isolated):
     gold.add_gold("2024-03-01", "1", "5000")
     gold_out = portfolio.portfolio()["gold"]
-    assert (gold_out["value"], gold_out["lots"][0]["value"], gold_out["rate"]) == (500000, 500000, None)
+    assert (gold_out["value"], gold_out["lots"][0]["value"], gold_out["rate"]) == (
+        500000,
+        500000,
+        None,
+    )
 
 
 def test_portfolio_value_rounding():
@@ -240,12 +362,16 @@ def test_portfolio_value_rounding():
 
 def test_gold_action_add_with_rate(isolated):
     gold.set_gold_rate("6000")
-    assert portfolio.gold_action("add", {"date": "2024-03-01", "grams": "1", "paid": "6000"}) is None
+    assert (
+        portfolio.gold_action("add", {"date": "2024-03-01", "grams": "1", "paid": "6000"}) is None
+    )
     assert len(gold.load_assets()["gold_lots"]) == 1
 
 
 def test_gold_action_first_add_fetches_rate_and_warns_offline(isolated):
-    warning = portfolio.gold_action("add", {"date": "2024-03-01", "grams": "1", "paid": "6000", "note": "n"})
+    warning = portfolio.gold_action(
+        "add", {"date": "2024-03-01", "grams": "1", "paid": "6000", "note": "n"}
+    )
     assert warning == "couldn't reach IBJA (OSError). Set a rate yourself below."
     assert gold.load_assets()["gold_lots"][0]["note"] == "n"
 
@@ -312,21 +438,31 @@ def test_run_sync_summarises_main_output(monkeypatch):
             "couldn't fetch fund prices: down",
         ],
     }
-    (cmd, kwargs), = calls
+    ((cmd, kwargs),) = calls
     assert cmd == [sys.executable, "-m", "finance_tracker.cli.poll", "--once"]
-    assert kwargs == {"cwd": sync.HERE, "stdin": subprocess.DEVNULL, "capture_output": True,
-                      "text": True, "timeout": 600}
+    assert kwargs == {
+        "cwd": sync.HERE,
+        "stdin": subprocess.DEVNULL,
+        "capture_output": True,
+        "text": True,
+        "timeout": 600,
+    }
 
 
 def test_run_sync_login_needed(monkeypatch):
-    fake_run(monkeypatch, stderr="... ERROR check failed\nRuntimeError: Gmail login needed: run ...")
+    fake_run(
+        monkeypatch, stderr="... ERROR check failed\nRuntimeError: Gmail login needed: run ..."
+    )
     assert sync.run_sync() == {"status": "login_needed"}
 
 
-@pytest.mark.parametrize("output, returncode", [
-    ("2024-03-22 10:00:00,001 ERROR check failed, will try again next time\n", 0),
-    ("2024-03-22 10:00:00,001 INFO found 0 statement emails, 0 new\n", 1),
-])
+@pytest.mark.parametrize(
+    "output, returncode",
+    [
+        ("2024-03-22 10:00:00,001 ERROR check failed, will try again next time\n", 0),
+        ("2024-03-22 10:00:00,001 INFO found 0 statement emails, 0 new\n", 1),
+    ],
+)
 def test_run_sync_error(monkeypatch, output, returncode):
     fake_run(monkeypatch, stderr=output, returncode=returncode)
     assert sync.run_sync()["status"] == "error"
@@ -351,10 +487,16 @@ def test_run_sync_reads_what_main_really_logs(isolated, monkeypatch):
     try:
         monkeypatch.setattr(sys, "stdin", SimpleNamespace(isatty=lambda: False))
         monkeypatch.setattr(gmail_client, "get_service", lambda interactive: "svc")
-        monkeypatch.setattr(gmail_client, "search",
-                            lambda s, query, max_results: ["m1"] if query == gmail_client.DEFAULT_QUERY else [])
-        monkeypatch.setattr(gmail_client, "get_summary",
-                            lambda s, mid: {"id": mid, "date": "d", "subject": "Statement"})
+        monkeypatch.setattr(
+            gmail_client,
+            "search",
+            lambda s, query, max_results: ["m1"] if query == gmail_client.DEFAULT_QUERY else [],
+        )
+        monkeypatch.setattr(
+            gmail_client,
+            "get_summary",
+            lambda s, mid: {"id": mid, "date": "d", "subject": "Statement"},
+        )
         monkeypatch.setattr(gmail_client, "download_pdfs", lambda s, mid, dest: [Path("m1_a.pdf")])
         monkeypatch.setenv("STATEMENT_PASSWORD", "fake")
         monkeypatch.setattr(ingest, "parse_statement", lambda path, pw: sample_statement())
@@ -370,8 +512,13 @@ def test_run_sync_reads_what_main_really_logs(isolated, monkeypatch):
 
     fake_run(monkeypatch, stderr=stream.getvalue())
     out = sync.run_sync()
-    assert (out["status"], out["emails_new"], out["txns_new"], out["cas_new"], out["emails_failed"]) == (
-        "ok", 1, 4, 0, 0)
+    assert (
+        out["status"],
+        out["emails_new"],
+        out["txns_new"],
+        out["cas_new"],
+        out["emails_failed"],
+    ) == ("ok", 1, 4, 0, 0)
 
 
 # ------------------------------------------------- background + login
@@ -381,9 +528,17 @@ def test_refresh_prices_in_background(monkeypatch):
     calls = []
     monkeypatch.setattr(subprocess, "Popen", lambda cmd, **kw: calls.append((cmd, kw)))
     sync.refresh_prices_in_background()
-    assert calls == [([sys.executable, "-m", "finance_tracker.cli.investments", "--prices"],
-                      {"cwd": sync.HERE, "stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL,
-                       "stderr": subprocess.DEVNULL})]
+    assert calls == [
+        (
+            [sys.executable, "-m", "finance_tracker.cli.investments", "--prices"],
+            {
+                "cwd": sync.HERE,
+                "stdin": subprocess.DEVNULL,
+                "stdout": subprocess.DEVNULL,
+                "stderr": subprocess.DEVNULL,
+            },
+        )
+    ]
 
 
 def test_start_login_builds_google_link(monkeypatch):
@@ -392,17 +547,23 @@ def test_start_login_builds_google_link(monkeypatch):
     monkeypatch.setattr(routes, "LOGIN", {})
     url = routes.start_login()
     assert url.startswith("https://accounts.google.com/o/oauth2/auth?")
-    for part in ("client_id=fake-client-id.apps.googleusercontent.com", "access_type=offline",
-                 "prompt=consent", "gmail.readonly",
-                 f"redirect_uri=http%3A%2F%2Flocalhost%3A{guards.PORT}%2F"):
+    for part in (
+        "client_id=fake-client-id.apps.googleusercontent.com",
+        "access_type=offline",
+        "prompt=consent",
+        "gmail.readonly",
+        f"redirect_uri=http%3A%2F%2Flocalhost%3A{guards.PORT}%2F",
+    ):
         assert part in url
     assert "flow" in routes.LOGIN
 
 
 def test_finish_login_saves_token(isolated, monkeypatch):
     seen = []
-    flow = SimpleNamespace(fetch_token=lambda authorization_response: seen.append(authorization_response),
-                           credentials=SimpleNamespace(to_json=lambda: '{"token": "fake"}'))
+    flow = SimpleNamespace(
+        fetch_token=lambda authorization_response: seen.append(authorization_response),
+        credentials=SimpleNamespace(to_json=lambda: '{"token": "fake"}'),
+    )
     monkeypatch.setattr(routes, "HERE", isolated.tmp)
     monkeypatch.setattr(routes, "LOGIN", {"flow": flow})
     routes.finish_login("/?code=abc&scope=x")
@@ -458,7 +619,9 @@ def test_watchdog_stops_after_window_closed(clock, monkeypatch):
 
 
 def test_watchdog_stops_when_idle(clock, monkeypatch):
-    monkeypatch.setattr(app_mode, "ACTIVITY", {"last": clock["now"] - 299, "bye": None, "hold_until": 0})
+    monkeypatch.setattr(
+        app_mode, "ACTIVITY", {"last": clock["now"] - 299, "bye": None, "hold_until": 0}
+    )
     server = FakeServer()
     app_mode.watchdog(server)
     assert (server.stopped, clock["sleeps"]) == (1, 1)
@@ -466,7 +629,9 @@ def test_watchdog_stops_when_idle(clock, monkeypatch):
 
 def test_watchdog_waits_during_sync_and_login(clock, monkeypatch):
     now = clock["now"]
-    monkeypatch.setattr(app_mode, "ACTIVITY", {"last": now - 1000, "bye": None, "hold_until": now + 5})
+    monkeypatch.setattr(
+        app_mode, "ACTIVITY", {"last": now - 1000, "bye": None, "hold_until": now + 5}
+    )
     server = FakeServer()
     app_mode.watchdog(server)
     assert clock["sleeps"] == 3  # held until the login window passed
@@ -530,16 +695,26 @@ def test_page_links_its_css_and_js():
     assert "<style>" not in page and "<script>" not in page
 
 
-@pytest.mark.parametrize("name, ctype", [("style.css", "text/css; charset=utf-8"),
-                                         ("app.js", "text/javascript; charset=utf-8")])
+@pytest.mark.parametrize(
+    "name, ctype",
+    [("style.css", "text/css; charset=utf-8"), ("app.js", "text/javascript; charset=utf-8")],
+)
 def test_http_static_file(server, name, ctype):
     status, headers, body = call(server, "GET", "/static/" + name)
     assert (status, headers["content-type"], headers["cache-control"]) == (200, ctype, "no-store")
     assert body == (routes.PAGE.parent / name).read_bytes()
 
 
-@pytest.mark.parametrize("path", ["/static/index.html", "/static/", "/static/../config.py",
-                                  "/static/%2e%2e/config.py", "/static/nope.js"])
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/static/index.html",
+        "/static/",
+        "/static/../config.py",
+        "/static/%2e%2e/config.py",
+        "/static/nope.js",
+    ],
+)
 def test_http_static_other_paths_not_found(server, path):
     assert call(server, "GET", path)[:1] == (404,)
 
@@ -549,10 +724,14 @@ def test_http_static_wrong_host_is_forbidden(server):
     assert (status, body) == (403, b"forbidden")
 
 
-@pytest.mark.parametrize("method, path", [("GET", "/"), ("GET", "/api/summary"), ("POST", "/api/bye"),
-                                          ("POST", "/api/category")])
+@pytest.mark.parametrize(
+    "method, path",
+    [("GET", "/"), ("GET", "/api/summary"), ("POST", "/api/bye"), ("POST", "/api/category")],
+)
 def test_http_wrong_host_is_forbidden(server, method, path):
-    status, headers, body = call(server, method, path, host="evil.example", headers={"X-Treasury": "1"})
+    status, headers, body = call(
+        server, method, path, host="evil.example", headers={"X-Treasury": "1"}
+    )
     assert (status, headers["content-type"], body) == (403, "text/plain", b"forbidden")
 
 
@@ -583,14 +762,17 @@ def test_http_summary_and_month_param(server, isolated):
     assert month() == "2024-03"
     assert month("?month=2024-02") == "2024-02"
     assert month("?month=all") == "all"
-    assert month("?month=02-2024") == "2024-03"     # bad format: ignored
-    assert month("?month=2030-01") == "2024-03"     # unknown month: latest
+    assert month("?month=02-2024") == "2024-03"  # bad format: ignored
+    assert month("?month=2030-01") == "2024-03"  # unknown month: latest
 
 
 def test_http_stamp_and_portfolio(server, isolated):
     fill_db(isolated.db_path)
     assert json.loads(call(server, "GET", "/api/stamp")[2]) == {"stamp": stamp.db_stamp()}
-    assert json.loads(call(server, "GET", "/api/portfolio")[2])["net_worth"] == 594000 + 525000 + 131000
+    assert (
+        json.loads(call(server, "GET", "/api/portfolio")[2])["net_worth"]
+        == 594000 + 525000 + 131000
+    )
 
 
 def test_http_activity_tracking(server):
@@ -604,9 +786,17 @@ def test_http_activity_tracking(server):
 
 
 def test_http_category(server, isolated):
-    assert json.loads(post(server, "/api/category", {"key": "k1", "category": "fun"})[2]) == {"status": "ok"}
-    post(server, "/api/category", {"key": "k2", "category": "food", "payee": "Glow Salon"})  # all missing
-    post(server, "/api/category", {"key": "k1", "category": "personal", "payee": "Glow Salon", "all": True})
+    assert json.loads(post(server, "/api/category", {"key": "k1", "category": "fun"})[2]) == {
+        "status": "ok"
+    }
+    post(
+        server, "/api/category", {"key": "k2", "category": "food", "payee": "Glow Salon"}
+    )  # all missing
+    post(
+        server,
+        "/api/category",
+        {"key": "k1", "category": "personal", "payee": "Glow Salon", "all": True},
+    )
     assert cats.load_user() == {"payees": {"glow salon": "personal"}, "one": {"k2": "food"}}
     status, _, body = post(server, "/api/category", {"key": "k1", "category": "nonsense"})
     assert (status, json.loads(body)) == (400, {"status": "error", "log": ["unknown category"]})
@@ -614,8 +804,12 @@ def test_http_category(server, isolated):
 
 def test_http_bad_json_is_400(server):
     conn = http.client.HTTPConnection("127.0.0.1", server, timeout=10)
-    conn.request("POST", "/api/category", body=b"{not json",
-                 headers={"Host": f"127.0.0.1:{guards.PORT}", "X-Treasury": "1"})
+    conn.request(
+        "POST",
+        "/api/category",
+        body=b"{not json",
+        headers={"Host": f"127.0.0.1:{guards.PORT}", "X-Treasury": "1"},
+    )
     resp = conn.getresponse()
     assert resp.status == 400
     assert json.loads(resp.read())["status"] == "error"
@@ -623,8 +817,13 @@ def test_http_bad_json_is_400(server):
 
 
 def test_http_gold(server, isolated):
-    assert json.loads(post(server, "/api/gold/rate", {"rate": "6000"})[2]) == {"status": "ok", "warning": None}
-    body = json.loads(post(server, "/api/gold/add", {"date": "2024-03-01", "grams": "1", "paid": "6000"})[2])
+    assert json.loads(post(server, "/api/gold/rate", {"rate": "6000"})[2]) == {
+        "status": "ok",
+        "warning": None,
+    }
+    body = json.loads(
+        post(server, "/api/gold/add", {"date": "2024-03-01", "grams": "1", "paid": "6000"})[2]
+    )
     assert body == {"status": "ok", "warning": None}
     status, _, body = post(server, "/api/gold/melt", {})
     assert (status, json.loads(body)) == (400, {"status": "error", "log": ["unknown gold action"]})
@@ -638,7 +837,10 @@ def test_http_unexpected_post_error_is_500(server, monkeypatch):
 
     monkeypatch.setattr(routes, "gold_action", broken)
     status, _, body = post(server, "/api/gold/add", {})
-    assert (status, json.loads(body)) == (500, {"status": "error", "log": ["RuntimeError: disk full"]})
+    assert (status, json.loads(body)) == (
+        500,
+        {"status": "error", "log": ["RuntimeError: disk full"]},
+    )
 
 
 def test_http_unexpected_get_error_drops_connection(server, monkeypatch):

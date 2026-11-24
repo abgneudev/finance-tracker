@@ -8,6 +8,7 @@ After every check it also refreshes fund prices (AMFI) and the gold rate (IBJA).
 The log lines below are read back by SYNC (services/sync.py): keep them
 word-for-word (tests/unit/test_sync_summary.py locks both sides).
 """
+
 import logging
 import sys
 
@@ -40,8 +41,13 @@ def handle_cas_pdf(conn, path, message_id):
     if result is None:
         log.info("  %s: CAS already saved", path.name)
     else:
-        log.info("  %s: %s CAS as of %s, %d holdings", path.name, data["source"],
-                 data["period_to"], result[1])
+        log.info(
+            "  %s: %s CAS as of %s, %d holdings",
+            path.name,
+            data["source"],
+            data["period_to"],
+            result[1],
+        )
 
 
 def process_message(service, conn, message_id, handler):
@@ -82,6 +88,8 @@ def check_once(conn):
     try:
         rate = update_gold_rate()
         if rate:
-            log.info("gold rate updated: IBJA %s, %s %s", rate["purity"], rate["as_of"], rate["session"])
+            log.info(
+                "gold rate updated: IBJA %s, %s %s", rate["purity"], rate["as_of"], rate["session"]
+            )
     except Exception as exc:  # IBJA down: the last known rate is kept
         log.warning("couldn't fetch the gold rate: %s", exc)

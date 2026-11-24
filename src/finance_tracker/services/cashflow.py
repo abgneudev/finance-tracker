@@ -1,4 +1,5 @@
 """Bank screen: one month (or everything) of transactions, categorised and totalled."""
+
 from finance_tracker.services import categorize as cats
 from finance_tracker.services.stamp import db_path, db_stamp
 from finance_tracker.storage import queries as q
@@ -44,11 +45,29 @@ def categorized_ledger(rows, refunded):
     user = cats.load_user()
     out = []
     for d, payee, dr, cr, bal, acct, ref, desc in rows:
-        t = {"date": d, "payee": payee, "debit": dr, "credit": cr, "balance": bal,
-             "account": acct, "ref": ref, "description": desc}
+        t = {
+            "date": d,
+            "payee": payee,
+            "debit": dr,
+            "credit": cr,
+            "balance": bal,
+            "account": acct,
+            "ref": ref,
+            "description": desc,
+        }
         cat, source = cats.classify(t, user, refunded)
-        out.append({"date": d, "payee": payee, "debit": dr, "credit": cr, "balance": bal,
-                    "key": cats.txn_key(t), "category": cat, "source": source})
+        out.append(
+            {
+                "date": d,
+                "payee": payee,
+                "debit": dr,
+                "credit": cr,
+                "balance": bal,
+                "key": cats.txn_key(t),
+                "category": cat,
+                "source": source,
+            }
+        )
     return out
 
 

@@ -1,4 +1,5 @@
 """Database side of investments: the holdings schema and saving a CAS snapshot."""
+
 from finance_tracker import config
 
 SCHEMA = config.HOLDINGS_SCHEMA_FILE.read_text()
@@ -25,8 +26,22 @@ def save_cas(conn, data, raw_pdf_path, message_id=None):
             """INSERT INTO holdings (cas_id, kind, name, isin, amfi, folio, fund_type,
                                      quantity, cost, price, price_date, value)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            [(cas_id, h["kind"], h["name"], h["isin"], h["amfi"], h["folio"], h["fund_type"],
-              h["quantity"], h["cost"], h["price"], h["price_date"], h["value"])
-             for h in data["holdings"]],
+            [
+                (
+                    cas_id,
+                    h["kind"],
+                    h["name"],
+                    h["isin"],
+                    h["amfi"],
+                    h["folio"],
+                    h["fund_type"],
+                    h["quantity"],
+                    h["cost"],
+                    h["price"],
+                    h["price_date"],
+                    h["value"],
+                )
+                for h in data["holdings"]
+            ],
         )
     return cas_id, len(data["holdings"])

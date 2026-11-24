@@ -1,4 +1,5 @@
 """Print the LAYOUT of a statement PDF with every personal detail masked."""
+
 import re
 import sys
 from collections import Counter
@@ -8,13 +9,67 @@ import pdfplumber
 from finance_tracker import config
 
 KEEP = {
-    "s", "no", "no.", "sr", "sl", "date", "value", "txn", "transaction", "tran", "posted",
-    "narration", "remarks", "particulars", "description", "details",
-    "cheque", "chq", "chq.", "ref", "ref.", "reference", "number", "id",
-    "withdrawal", "withdrawals", "deposit", "deposits", "debit", "credit", "dr", "cr",
-    "amount", "amt", "(inr)", "inr", "balance", "opening", "closing", "total",
-    "statement", "account", "period", "from", "to", "page", "of", "for", "in", "the",
-    "upi", "bil", "inft", "inf", "neft", "imps", "atd", "rtgs", "ach", "nach", "mmt",
+    "s",
+    "no",
+    "no.",
+    "sr",
+    "sl",
+    "date",
+    "value",
+    "txn",
+    "transaction",
+    "tran",
+    "posted",
+    "narration",
+    "remarks",
+    "particulars",
+    "description",
+    "details",
+    "cheque",
+    "chq",
+    "chq.",
+    "ref",
+    "ref.",
+    "reference",
+    "number",
+    "id",
+    "withdrawal",
+    "withdrawals",
+    "deposit",
+    "deposits",
+    "debit",
+    "credit",
+    "dr",
+    "cr",
+    "amount",
+    "amt",
+    "(inr)",
+    "inr",
+    "balance",
+    "opening",
+    "closing",
+    "total",
+    "statement",
+    "account",
+    "period",
+    "from",
+    "to",
+    "page",
+    "of",
+    "for",
+    "in",
+    "the",
+    "upi",
+    "bil",
+    "inft",
+    "inf",
+    "neft",
+    "imps",
+    "atd",
+    "rtgs",
+    "ach",
+    "nach",
+    "mmt",
 }
 
 
@@ -39,13 +94,21 @@ def main(path):
             print(f"auto tables: {len(tables)}")
             for t in tables:
                 cols = len(t[0]) if t else 0
-                print(f"  {len(t)} rows x {cols} cols, first row: {[mask(c) for c in t[0]] if t else None}")
-            boxes = sorted({(round(r['x0']), round(r['x1']), round(r['top']), round(r['bottom']))
-                            for r in page.rects})
+                print(
+                    f"  {len(t)} rows x {cols} cols, first row: {[mask(c) for c in t[0]] if t else None}"
+                )
+            boxes = sorted(
+                {
+                    (round(r["x0"]), round(r["x1"]), round(r["top"]), round(r["bottom"]))
+                    for r in page.rects
+                }
+            )
             print(f"rects ({len(boxes)}), first 15 as (x0, x1, top, bottom): {boxes[:15]}")
             h = [l for l in page.lines if abs(l["top"] - l["bottom"]) < 0.5]
             v = [l for l in page.lines if abs(l["x0"] - l["x1"]) < 0.5]
-            print(f"horizontal lines: {len(h)}, at tops: {sorted(Counter(round(l['top']) for l in h))[:30]}")
+            print(
+                f"horizontal lines: {len(h)}, at tops: {sorted(Counter(round(l['top']) for l in h))[:30]}"
+            )
             print(f"vertical lines: {len(v)}, at x: {sorted(Counter(round(l['x0']) for l in v))}")
             if i == 0:
                 print("\n--- page 0 text, masked (first 60 lines) ---")
@@ -54,7 +117,7 @@ def main(path):
             limit = 250 if i == 0 else 60
             print(f"\n--- page {i} words (first {limit}): x0 x1 top text ---")
             for w in page.extract_words()[:limit]:
-                print(f'{w["x0"]:6.1f} {w["x1"]:6.1f} {w["top"]:6.1f}  {mask(w["text"])}')
+                print(f"{w['x0']:6.1f} {w['x1']:6.1f} {w['top']:6.1f}  {mask(w['text'])}")
 
 
 if __name__ == "__main__":

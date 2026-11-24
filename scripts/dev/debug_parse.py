@@ -1,5 +1,6 @@
 import re, sys, decimal, traceback
 from finance_tracker import config
+
 config.load_env()
 from finance_tracker import convert
 from finance_tracker.parsers import bank as sp
@@ -7,12 +8,14 @@ from finance_tracker.parsers import bank as sp
 mask = lambda s: re.sub(r"\d", "9", repr(s))[:300]
 Real = decimal.Decimal
 
+
 def Checked(value="0", *a, **k):
     try:
         return Real(value, *a, **k)
     except decimal.InvalidOperation:
         print("BAD VALUE:", mask(value))
         raise
+
 
 convert.Decimal = Checked  # the money helpers moved to convert.py
 

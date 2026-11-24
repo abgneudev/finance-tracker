@@ -1,4 +1,5 @@
 """Daily mutual fund NAVs from AMFI."""
+
 import urllib.request
 from decimal import Decimal
 
@@ -34,7 +35,9 @@ def parse_amfi_nav(text, wanted):
 def update_prices(conn, timeout=config.AMFI_TIMEOUT):
     """Fetch today's NAVs for every fund we hold. Returns how many were updated."""
     ensure_schema(conn)
-    wanted = {r[0] for r in conn.execute("SELECT DISTINCT amfi FROM holdings WHERE amfi IS NOT NULL")}
+    wanted = {
+        r[0] for r in conn.execute("SELECT DISTINCT amfi FROM holdings WHERE amfi IS NOT NULL")
+    }
     if not wanted:
         return 0
     req = urllib.request.Request(AMFI_NAV_URL, headers={"User-Agent": config.AMFI_USER_AGENT})

@@ -1,4 +1,5 @@
 """Overview and Investments screens: holdings, gold and cash, valued in paise."""
+
 from decimal import Decimal
 
 from finance_tracker.convert import paise
@@ -31,33 +32,58 @@ def portfolio():
         if nav:  # a newer daily price than the statement: revalue with it
             value = paise(Decimal(qty) * Decimal(nav))
             price, price_date = nav, nav_date
-        holdings.append({
-            "kind": kind, "name": name, "category": category(kind, ftype, name),
-            "quantity": qty, "cost": cost, "value": value,
-            "price": price, "price_date": price_date, "live": bool(nav),
-        })
+        holdings.append(
+            {
+                "kind": kind,
+                "name": name,
+                "category": category(kind, ftype, name),
+                "quantity": qty,
+                "cost": cost,
+                "value": value,
+                "price": price,
+                "price_date": price_date,
+                "live": bool(nav),
+            }
+        )
 
     assets = inv.load_assets()
     lots = assets.get("gold_lots", [])
     rate = assets.get("gold_rate")
     grams = sum((Decimal(l["grams"]) for l in lots), Decimal(0))
     gold_paid = sum(g["paid"] for g in lots)
-    gold_value = int((Decimal(grams) * rate["per_gram"]).quantize(Decimal(1))) if rate else gold_paid
+    gold_value = (
+        int((Decimal(grams) * rate["per_gram"]).quantize(Decimal(1))) if rate else gold_paid
+    )
     per_lot = []
     for g in lots:
-        v = int((Decimal(g["grams"]) * rate["per_gram"]).quantize(Decimal(1))) if rate else g["paid"]
+        v = (
+            int((Decimal(g["grams"]) * rate["per_gram"]).quantize(Decimal(1)))
+            if rate
+            else g["paid"]
+        )
         per_lot.append(dict(g, value=v))
-    gold = {"lots": per_lot, "grams": str(grams), "paid": gold_paid, "value": gold_value, "rate": rate,
-            "purity": assets.get("gold_purity", "999"), "purities": inv.GOLD_PURITIES}
+    gold = {
+        "lots": per_lot,
+        "grams": str(grams),
+        "paid": gold_paid,
+        "value": gold_value,
+        "rate": rate,
+        "purity": assets.get("gold_purity", "999"),
+        "purities": inv.GOLD_PURITIES,
+    }
 
-    cash = [{"label": f"{b} ••{l4}", "value": bal or 0, "as_of": as_of} for b, l4, bal, as_of in accounts]
+    cash = [
+        {"label": f"{b} ••{l4}", "value": bal or 0, "as_of": as_of}
+        for b, l4, bal, as_of in accounts
+    ]
     by_cat = {}
     for h in holdings:
         by_cat[h["category"]] = by_cat.get(h["category"], 0) + h["value"]
     if lots:
         by_cat["GOLD"] = gold_value
-    parts = [{"label": "BANK", "value": sum(c["value"] for c in cash)}] + \
-            [{"label": k, "value": v} for k, v in sorted(by_cat.items(), key=lambda kv: -kv[1])]
+    parts = [{"label": "BANK", "value": sum(c["value"] for c in cash)}] + [
+        {"label": k, "value": v} for k, v in sorted(by_cat.items(), key=lambda kv: -kv[1])
+    ]
     return {
         "stamp": db_stamp(),
         "net_worth": sum(p["value"] for p in parts),

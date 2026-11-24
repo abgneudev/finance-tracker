@@ -9,6 +9,7 @@ Two kinds of things live here:
 A setting read without a default is required: if it's missing you get a
 KeyError naming it, exactly as before this file existed.
 """
+
 import os
 from pathlib import Path
 
@@ -17,7 +18,9 @@ from dotenv import load_dotenv
 # ------------------------------------------------------------------ files
 # Anchored to the project folder, so they don't depend on where you run from.
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]  # src/finance_tracker/config.py -> project folder
+PROJECT_ROOT = (
+    Path(__file__).resolve().parents[2]
+)  # src/finance_tracker/config.py -> project folder
 ENV_FILE = PROJECT_ROOT / ".env"
 STORAGE_DIR = PROJECT_ROOT / "src" / "finance_tracker" / "storage"
 SCHEMA_FILE = STORAGE_DIR / "schema.sql"
@@ -44,26 +47,26 @@ DEFAULT_RAW_PDF_DIR = "data/raw"
 
 # --------------------------------------------------------------- web server
 
-WEB_HOST = "127.0.0.1"   # this computer only, not your network
+WEB_HOST = "127.0.0.1"  # this computer only, not your network
 DEFAULT_WEB_PORT = 8000
-SYNC_TIMEOUT = 600       # seconds a SYNC (ft-poll --once) may take
-APP_IDLE_LIMIT = 300     # app mode: stop if the page hasn't called for 5 min
-APP_BYE_GRACE = 10       # app mode: after the window closes, wait this long (a reload?)
-LOGIN_HOLD = 300         # app mode: don't stop while you're signing in at Google
+SYNC_TIMEOUT = 600  # seconds a SYNC (ft-poll --once) may take
+APP_IDLE_LIMIT = 300  # app mode: stop if the page hasn't called for 5 min
+APP_BYE_GRACE = 10  # app mode: after the window closes, wait this long (a reload?)
+LOGIN_HOLD = 300  # app mode: don't stop while you're signing in at Google
 
 # -------------------------------------------------------------------- Gmail
 
 GMAIL_LOGIN_PORT = 8765  # redirect port for the terminal login
-GMAIL_MAX_RESULTS = 50   # emails looked at per search, per check
+GMAIL_MAX_RESULTS = 50  # emails looked at per search, per check
 GOOGLE_AUTH_URI = "https://accounts.google.com/o/oauth2/auth"
 GOOGLE_TOKEN_URI = "https://oauth2.googleapis.com/token"
 
 BANK_STATEMENT_QUERY = "from:customernotification@icici.bank.in has:attachment filename:pdf"
 # CAMS mailback + depository CAS. Override with CAS_QUERY in .env if a sender changes.
 DEFAULT_CAS_QUERY = (
-    'has:attachment filename:pdf '
-    '(from:donotreply@camsonline.com OR from:kfintech.com OR from:cdslindia.com '
-    'OR from:cdslindia.co.in OR from:cdslstatement.com OR from:nsdl.co.in OR from:nsdl.com) '
+    "has:attachment filename:pdf "
+    "(from:donotreply@camsonline.com OR from:kfintech.com OR from:cdslindia.com "
+    "OR from:cdslindia.co.in OR from:cdslstatement.com OR from:nsdl.co.in OR from:nsdl.com) "
     '"Consolidated Account Statement"'
 )
 
@@ -73,8 +76,10 @@ AMFI_NAV_URL = "https://www.amfiindia.com/spages/NAVAll.txt"
 AMFI_USER_AGENT = "finance-tracker"
 AMFI_TIMEOUT = 30
 IBJA_URL = "https://ibjarates.com/"
-IBJA_USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-                   "(KHTML, like Gecko) Chrome/130 Safari/537.36")
+IBJA_USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/130 Safari/537.36"
+)
 IBJA_TIMEOUT = 20
 
 # ------------------------------------------------------------ .env settings

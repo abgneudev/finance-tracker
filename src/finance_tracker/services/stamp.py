@@ -2,6 +2,7 @@
 
 The page polls the stamp and reloads when it changes.
 """
+
 from pathlib import Path
 
 from finance_tracker import config

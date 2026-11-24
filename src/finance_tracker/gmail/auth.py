@@ -6,6 +6,7 @@ differently on purpose (unchanged behaviour, see fix-later item 4):
   - gmail/client.py and ft-poll: credentials/token.json relative to the folder you run from
   - ft-web: credentials/token.json inside the project folder
 """
+
 import os
 from pathlib import Path
 
@@ -16,7 +17,7 @@ from google_auth_oauthlib.flow import InstalledAppFlow
 
 from finance_tracker import config
 
-SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]   # read-only, nothing else
+SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]  # read-only, nothing else
 
 
 def make_flow(redirect_uri):
@@ -50,9 +51,9 @@ def load_token(path):
         pass
     elif creds and creds.expired and creds.refresh_token:
         try:
-            creds.refresh(Request())          # silent renewal, no browser
+            creds.refresh(Request())  # silent renewal, no browser
         except RefreshError:
-            creds = None                      # refresh token expired or revoked
+            creds = None  # refresh token expired or revoked
     return creds if (creds and creds.valid) else None
 
 

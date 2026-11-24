@@ -1,4 +1,5 @@
 """SQLite storage for parsed statements."""
+
 import json
 import sqlite3
 from pathlib import Path
@@ -43,10 +44,15 @@ def save_statement(conn, data, raw_pdf_path, message_id=None):
                 opening_balance, closing_balance, raw_pdf_path, parsed_json)
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
-                message_id, data["bank"], data["account_last4"],
-                data["period_start"], data["period_end"],
-                data["opening_balance"], data["closing_balance"],
-                str(raw_pdf_path), json.dumps(data),
+                message_id,
+                data["bank"],
+                data["account_last4"],
+                data["period_start"],
+                data["period_end"],
+                data["opening_balance"],
+                data["closing_balance"],
+                str(raw_pdf_path),
+                json.dumps(data),
             ),
         )
         if cur.rowcount == 0:
@@ -55,8 +61,14 @@ def save_statement(conn, data, raw_pdf_path, message_id=None):
 
         new_txns = names_improved = 0
         for t in data["transactions"]:
-            key = txn_identity(data["account_last4"], t["txn_date"], t["debit"], t["credit"],
-                               t["balance"], t["ref_no"])
+            key = txn_identity(
+                data["account_last4"],
+                t["txn_date"],
+                t["debit"],
+                t["credit"],
+                t["balance"],
+                t["ref_no"],
+            )
             existing = conn.execute(
                 """SELECT id, counterparty FROM transactions
                    WHERE account_last4 = ? AND txn_date = ? AND debit = ? AND credit = ?
@@ -69,14 +81,24 @@ def save_statement(conn, data, raw_pdf_path, message_id=None):
                        (statement_id, account_last4, row_no, txn_date, counterparty,
                         description, ref_no, debit, credit, balance)
                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                    (statement_id, data["account_last4"], t["row_no"], t["txn_date"],
-                     t["counterparty"], t["description"], t["ref_no"],
-                     t["debit"], t["credit"], t["balance"]),
+                    (
+                        statement_id,
+                        data["account_last4"],
+                        t["row_no"],
+                        t["txn_date"],
+                        t["counterparty"],
+                        t["description"],
+                        t["ref_no"],
+                        t["debit"],
+                        t["credit"],
+                        t["balance"],
+                    ),
                 )
                 new_txns += 1
             elif len(t["counterparty"] or "") > len(existing[1] or ""):
-                conn.execute("UPDATE transactions SET counterparty = ? WHERE id = ?",
-                             (t["counterparty"], existing[0]))
+                conn.execute(
+                    "UPDATE transactions SET counterparty = ? WHERE id = ?",
+                    (t["counterparty"], existing[0]),
+                )
                 names_improved += 1
     return statement_id, new_txns, names_improved
-
