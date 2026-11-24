@@ -16,7 +16,7 @@ import time
 
 from finance_tracker import config
 import db
-import gmail_client
+from finance_tracker.gmail import client as gmail_client
 import investments
 from finance_tracker.parsers.bank import parse_statement
 from finance_tracker.storage.emails import is_done, record

@@ -250,7 +250,7 @@ def run_sync():
 
 def start_login():
     """Build the Google login link. Google sends you back to this page afterwards."""
-    import google_auth
+    from finance_tracker.gmail import auth as google_auth
 
     flow = google_auth.make_flow(f"http://localhost:{PORT}/")
     url = google_auth.login_link(flow)
@@ -260,8 +260,8 @@ def start_login():
 
 def finish_login(path):
     """Google redirected back with a one-time code: swap it for a token and save it."""
-    import gmail_client
-    import google_auth
+    from finance_tracker.gmail import auth as google_auth
+    from finance_tracker.gmail import client as gmail_client
 
     flow = LOGIN.pop("flow", None)
     if flow is None:
