@@ -49,6 +49,14 @@ def finish_login(path):
     )  # inside the project folder
 
 
+def safe_stamp():
+    """db_stamp() for an error reply: None if it fails too, so the reply still goes out."""
+    try:
+        return db_stamp()
+    except Exception:
+        return None
+
+
 class Handler(BaseHTTPRequestHandler):
     def allowed(self, post=False):
         return guards.allowed(self, post)
@@ -131,6 +139,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(404, b"not found", "text/plain")
         except FileNotFoundError as exc:
             self.send_json({"error": str(exc), "stamp": db_stamp()}, 503)
+        except Exception as exc:  # answer with the error instead of dropping the connection
+            self.send_json({"error": f"{type(exc).__name__}: {exc}", "stamp": safe_stamp()}, 500)
 
     def send_json(self, data, code=200):
         self.send(code, json.dumps(data).encode(), "application/json")

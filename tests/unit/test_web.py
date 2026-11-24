@@ -843,16 +843,32 @@ def test_http_unexpected_post_error_is_500(server, monkeypatch):
     )
 
 
-def test_http_unexpected_get_error_drops_connection(server, monkeypatch):
-    # Today's behaviour: only FileNotFoundError is handled on GET; anything
-    # else closes the connection with no response.
+def test_http_unexpected_get_error_is_500(server, monkeypatch):
+    # Changed (fix-later 1): an unexpected GET error used to drop the connection
+    # with no response; now it answers 500 with the error, like POST does.
     def broken():
         raise RuntimeError("boom")
 
     monkeypatch.setattr(routes, "portfolio", broken)
-    monkeypatch.setattr(ThreadingHTTPServer, "handle_error", lambda self, request, address: None)
-    with pytest.raises((http.client.RemoteDisconnected, ConnectionError)):
-        call(server, "GET", "/api/portfolio")
+    status, headers, body = call(server, "GET", "/api/portfolio")
+    assert status == 500
+    assert headers["content-type"] == "application/json"
+    body = json.loads(body)
+    assert body["error"] == "RuntimeError: boom"
+    assert body["stamp"] == stamp.db_stamp()
+
+
+def test_http_get_error_still_answers_when_stamp_fails(server, monkeypatch):
+    def broken():
+        raise RuntimeError("boom")
+
+    def no_stamp():
+        raise OSError("stat failed")
+
+    monkeypatch.setattr(routes, "portfolio", broken)
+    monkeypatch.setattr(routes, "db_stamp", no_stamp)
+    status, _, body = call(server, "GET", "/api/portfolio")
+    assert (status, json.loads(body)) == (500, {"error": "RuntimeError: boom", "stamp": None})
 
 
 def test_http_sync(server, monkeypatch):
