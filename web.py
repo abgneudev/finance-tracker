@@ -19,27 +19,26 @@ from pathlib import Path
 from decimal import Decimal
 from urllib.parse import parse_qs, urlparse
 
-from dotenv import load_dotenv
-
 import categories as cats
+import config
 import investments as inv
 import queries as q
 
-HERE = Path(__file__).parent
-PAGE = HERE / "web" / "index.html"
-PORT = int(os.environ.get("WEB_PORT", "8000"))
+HERE = config.PROJECT_ROOT
+PAGE = config.PAGE_FILE
+PORT = config.web_port()  # read at import, before .env is loaded (see config.web_port)
 MONTH_RE = re.compile(r"\d{4}-\d{2}|all")
 ALLOWED_HOSTS = {f"localhost:{PORT}", f"127.0.0.1:{PORT}"}
 SYNC_LOCK = threading.Lock()   # one sync at a time
 LOGIN = {}                     # the Google login in progress, between the two requests
-IDLE_LIMIT = 300    # app mode: stop if the page hasn't called for 5 min (minimised windows poll slowly)
-BYE_GRACE = 10      # app mode: after the window closes, wait this long in case it was just a reload
+IDLE_LIMIT = config.APP_IDLE_LIMIT  # minimised windows poll slowly
+BYE_GRACE = config.APP_BYE_GRACE
 ACTIVITY = {"last": time.time(), "bye": None, "hold_until": 0}
 LOG_LINE = re.compile(r"^\S+ \S+ (INFO|WARNING|ERROR) (.*)$")
 
 
 def db_path():
-    return Path(os.environ.get("DB_PATH", "data/finance.db"))
+    return Path(config.db_path(default=config.DEFAULT_DB_PATH))
 
 
 def db_stamp():
@@ -229,7 +228,7 @@ def run_sync():
     """
     proc = subprocess.run(
         [sys.executable, str(HERE / "main.py"), "--once"],
-        cwd=HERE, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=600,
+        cwd=HERE, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=config.SYNC_TIMEOUT,
     )
     out = proc.stdout + proc.stderr
     if "Gmail login needed" in out:
@@ -254,15 +253,15 @@ def start_login():
     from google_auth_oauthlib.flow import InstalledAppFlow
     import gmail_client
 
-    config = {"installed": {
-        "client_id": os.environ["GOOGLE_CLIENT_ID"],
-        "client_secret": os.environ["GOOGLE_CLIENT_SECRET"],
-        "auth_uri": "https://accounts.google.com/o/oauth2/auth",
-        "token_uri": "https://oauth2.googleapis.com/token",
+    client_config = {"installed": {
+        "client_id": config.google_client_id(),
+        "client_secret": config.google_client_secret(),
+        "auth_uri": config.GOOGLE_AUTH_URI,
+        "token_uri": config.GOOGLE_TOKEN_URI,
         "redirect_uris": ["http://localhost"],
     }}
     flow = InstalledAppFlow.from_client_config(
-        config, gmail_client.SCOPES, redirect_uri=f"http://localhost:{PORT}/")
+        client_config, gmail_client.SCOPES, redirect_uri=f"http://localhost:{PORT}/")
     url, _ = flow.authorization_url(access_type="offline", prompt="consent")
     LOGIN["flow"] = flow
     return url
@@ -329,7 +328,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"status": "ok"})
             elif path == "/api/login":
                 # the page leaves for Google next: don't treat that as the window closing
-                ACTIVITY["hold_until"] = time.time() + 300
+                ACTIVITY["hold_until"] = time.time() + config.LOGIN_HOLD
                 self.send_json({"url": start_login()})
             else:
                 self.send(404, b"not found", "text/plain")
@@ -396,11 +395,11 @@ def watchdog(server):
 
 
 if __name__ == "__main__":
-    load_dotenv()
+    config.load_env()
     app_mode = "--app" in sys.argv
     try:
         # 127.0.0.1 only: the page is reachable from this computer, not your network
-        server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+        server = ThreadingHTTPServer((config.WEB_HOST, PORT), Handler)
     except OSError:
         # already running (you opened the app twice): the window uses that one
         print(f"already running on http://localhost:{PORT}")

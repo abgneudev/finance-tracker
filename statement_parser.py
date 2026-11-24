@@ -8,14 +8,14 @@ Run on its own:
     python statement_parser.py data/raw/<file>.pdf
 """
 import json
-import os
 import re
 import sys
 from datetime import datetime
 from decimal import Decimal
 
 import pdfplumber
-from dotenv import load_dotenv
+
+import config
 
 # Column edges (x positions on the page), read from each PDF's header boxes.
 LAYOUTS = {
@@ -226,8 +226,8 @@ def parse_statement(path, password):
 if __name__ == "__main__":
     if len(sys.argv) != 2:
         sys.exit("usage: python statement_parser.py <path-to-pdf>")
-    load_dotenv()
-    data = parse_statement(sys.argv[1], os.environ["STATEMENT_PASSWORD"])
+    config.load_env()
+    data = parse_statement(sys.argv[1], config.statement_password())
     print(json.dumps(data, indent=2))
     print(
         f"\n[{data['layout']}] parsed {len(data['transactions'])} transactions, "

@@ -10,13 +10,11 @@ After every check it also refreshes fund prices (AMFI) and the gold rate (IBJA).
 """
 import argparse
 import logging
-import os
 import re
 import sys
 import time
 
-from dotenv import load_dotenv
-
+import config
 import db
 import gmail_client
 import investments
@@ -24,13 +22,7 @@ from statement_parser import parse_statement
 
 log = logging.getLogger("finance")
 
-# CAMS mailback + depository CAS. Override with CAS_QUERY in .env if a sender changes.
-DEFAULT_CAS_QUERY = (
-    'has:attachment filename:pdf '
-    '(from:donotreply@camsonline.com OR from:kfintech.com OR from:cdslindia.com '
-    'OR from:cdslindia.co.in OR from:cdslstatement.com OR from:nsdl.co.in OR from:nsdl.com) '
-    '"Consolidated Account Statement"'
-)
+DEFAULT_CAS_QUERY = config.DEFAULT_CAS_QUERY
 
 
 def parse_interval(text):
@@ -62,7 +54,7 @@ def record(conn, summary, status, error=None):
 
 
 def handle_bank_pdf(conn, path, message_id):
-    data = parse_statement(path, os.environ["STATEMENT_PASSWORD"])
+    data = parse_statement(path, config.statement_password())
     result = db.save_statement(conn, data, path, message_id)
     if result is None:
         log.info("  %s: statement already saved", path.name)
@@ -72,8 +64,7 @@ def handle_bank_pdf(conn, path, message_id):
 
 
 def handle_cas_pdf(conn, path, message_id):
-    passwords = [os.environ.get("CAS_PASSWORD"), os.environ.get("CDSL_CAS_PASSWORD")]
-    data = investments.parse_cas(path, passwords)
+    data = investments.parse_cas(path, config.cas_passwords())
     result = investments.save_cas(conn, data, path, message_id)
     if result is None:
         log.info("  %s: CAS already saved", path.name)
@@ -87,7 +78,7 @@ def process_message(service, conn, message_id, handler):
     log.info("processing: %s", summary["subject"])
     record(conn, summary, "processing")  # must exist before statements can point to it
     try:
-        paths = gmail_client.download_pdfs(service, message_id, os.environ["RAW_PDF_DIR"])
+        paths = gmail_client.download_pdfs(service, message_id, config.raw_pdf_dir())
         if not paths:
             record(conn, summary, "skipped", "no PDF attachment")
             return
@@ -104,10 +95,10 @@ def check_once(conn):
     service = gmail_client.get_service(interactive=sys.stdin.isatty())
     searches = [
         ("statement", gmail_client.DEFAULT_QUERY, handle_bank_pdf),
-        ("CAS", os.environ.get("CAS_QUERY") or DEFAULT_CAS_QUERY, handle_cas_pdf),
+        ("CAS", config.cas_query(), handle_cas_pdf),
     ]
     for label, query, handler in searches:
-        ids = gmail_client.search(service, query, max_results=50)
+        ids = gmail_client.search(service, query, max_results=config.GMAIL_MAX_RESULTS)
         new = [i for i in ids if not is_done(conn, i)]
         log.info("found %d %s emails, %d new", len(ids), label, len(new))
         for message_id in reversed(new):  # oldest first
@@ -126,15 +117,15 @@ def check_once(conn):
 
 
 def main():
-    load_dotenv()
+    config.load_env()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     ap = argparse.ArgumentParser()
     ap.add_argument("--once", action="store_true", help="check once and exit")
     args = ap.parse_args()
 
-    interval_text = os.environ.get("POLL_INTERVAL", "1d")
+    interval_text = config.poll_interval()
     interval = parse_interval(interval_text)
-    conn = db.connect(os.environ["DB_PATH"])
+    conn = db.connect(config.db_path())
     investments.ensure_schema(conn)
 
     while True:

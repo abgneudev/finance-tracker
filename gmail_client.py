@@ -10,17 +10,18 @@ import base64
 import os
 from pathlib import Path
 
-from dotenv import load_dotenv
 from google.auth.exceptions import RefreshError
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 
+import config
+
 SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]   # read-only, nothing else
-TOKEN_FILE = Path("credentials/token.json")
-DEFAULT_QUERY = "from:customernotification@icici.bank.in has:attachment filename:pdf"
-LOGIN_PORT = 8765
+TOKEN_FILE = config.TOKEN_FILE
+DEFAULT_QUERY = config.BANK_STATEMENT_QUERY
+LOGIN_PORT = config.GMAIL_LOGIN_PORT
 
 
 def _login():
@@ -32,10 +33,10 @@ def _login():
     """
     client_config = {
         "installed": {
-            "client_id": os.environ["GOOGLE_CLIENT_ID"],
-            "client_secret": os.environ["GOOGLE_CLIENT_SECRET"],
-            "auth_uri": "https://accounts.google.com/o/oauth2/auth",
-            "token_uri": "https://oauth2.googleapis.com/token",
+            "client_id": config.google_client_id(),
+            "client_secret": config.google_client_secret(),
+            "auth_uri": config.GOOGLE_AUTH_URI,
+            "token_uri": config.GOOGLE_TOKEN_URI,
             "redirect_uris": ["http://localhost"],
         }
     }
@@ -136,7 +137,7 @@ def download_pdfs(service, message_id, dest_dir):
 
 
 if __name__ == "__main__":
-    load_dotenv()
+    config.load_env()
     ap = argparse.ArgumentParser()
     ap.add_argument("query", nargs="?", default=DEFAULT_QUERY)
     ap.add_argument("--download", action="store_true", help="save the PDFs to RAW_PDF_DIR")
@@ -149,6 +150,6 @@ if __name__ == "__main__":
         s = get_summary(service, message_id)
         print(f"{s['date']}\n  from:    {s['from']}\n  subject: {s['subject']}\n  files:   {s['attachments']}")
         if args.download:
-            for path in download_pdfs(service, message_id, os.environ.get("RAW_PDF_DIR", "data/raw")):
+            for path in download_pdfs(service, message_id, config.raw_pdf_dir(default=config.DEFAULT_RAW_PDF_DIR)):
                 print(f"  saved:   {path}")
         print()

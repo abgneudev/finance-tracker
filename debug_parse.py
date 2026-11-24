@@ -1,6 +1,6 @@
-import os, re, sys, decimal, traceback
-from dotenv import load_dotenv
-load_dotenv()
+import re, sys, decimal, traceback
+import config
+config.load_env()
 import statement_parser as sp
 
 mask = lambda s: re.sub(r"\d", "9", repr(s))[:300]
@@ -17,7 +17,7 @@ if hasattr(sp, "Decimal"):
     sp.Decimal = Checked
 
 try:
-    sp.parse_statement(sys.argv[1], os.environ["STATEMENT_PASSWORD"])
+    sp.parse_statement(sys.argv[1], config.statement_password())
     print("parsed fine?!")
 except Exception:
     tb = sys.exc_info()[2]

@@ -4,14 +4,13 @@ Run on its own to load a local PDF into the database:
     python db.py data/raw/transactions.pdf
 """
 import json
-import os
 import sqlite3
 import sys
 from pathlib import Path
 
-from dotenv import load_dotenv
+import config
 
-SCHEMA_FILE = Path(__file__).with_name("schema.sql")
+SCHEMA_FILE = config.SCHEMA_FILE
 
 
 def connect(db_path):
@@ -81,10 +80,10 @@ if __name__ == "__main__":
 
     if len(sys.argv) != 2:
         sys.exit("usage: python db.py <path-to-pdf>")
-    load_dotenv()
+    config.load_env()
     pdf_path = sys.argv[1]
-    data = parse_statement(pdf_path, os.environ["STATEMENT_PASSWORD"])
-    conn = connect(os.environ["DB_PATH"])
+    data = parse_statement(pdf_path, config.statement_password())
+    conn = connect(config.db_path())
     result = save_statement(conn, data, pdf_path)
     if result is None:
         print("already saved, nothing new")

@@ -13,13 +13,14 @@ Where things live:
     Never delete data/manual/.
 """
 import json
-import os
 import re
 import sys
 import urllib.request
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
+
+import config
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS cas_statements (
@@ -59,11 +60,11 @@ CREATE TABLE IF NOT EXISTS nav_prices (
 );
 """
 
-AMFI_NAV_URL = "https://www.amfiindia.com/spages/NAVAll.txt"
-IBJA_URL = "https://ibjarates.com/"
+AMFI_NAV_URL = config.AMFI_NAV_URL
+IBJA_URL = config.IBJA_URL
 GOLD_PURITIES = {"999": "24K", "916": "22K"}
-BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36"
-ASSETS_FILE = Path(__file__).with_name("data") / "manual" / "assets.json"
+BROWSER_UA = config.IBJA_USER_AGENT
+ASSETS_FILE = config.ASSETS_FILE
 
 
 def ensure_schema(conn):
@@ -213,13 +214,13 @@ def parse_amfi_nav(text, wanted):
     return out
 
 
-def update_prices(conn, timeout=30):
+def update_prices(conn, timeout=config.AMFI_TIMEOUT):
     """Fetch today's NAVs for every fund we hold. Returns how many were updated."""
     ensure_schema(conn)
     wanted = {r[0] for r in conn.execute("SELECT DISTINCT amfi FROM holdings WHERE amfi IS NOT NULL")}
     if not wanted:
         return 0
-    req = urllib.request.Request(AMFI_NAV_URL, headers={"User-Agent": "finance-tracker"})
+    req = urllib.request.Request(AMFI_NAV_URL, headers={"User-Agent": config.AMFI_USER_AGENT})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         text = resp.read().decode("utf-8", "replace")
     found = parse_amfi_nav(text, wanted)
@@ -311,7 +312,7 @@ def parse_ibja(html, purity="999"):
             "session": "PM" if is_pm else "AM", "source": "IBJA", "purity": purity}
 
 
-def update_gold_rate(path=ASSETS_FILE, timeout=20, force=False):
+def update_gold_rate(path=ASSETS_FILE, timeout=config.IBJA_TIMEOUT, force=False):
     """Fetch today's IBJA rate for your chosen purity. Skipped if you have no gold."""
     assets = load_assets(path)
     if not assets["gold_lots"] and not force:
@@ -335,12 +336,10 @@ def set_gold_purity(purity, path=ASSETS_FILE):
 
 
 if __name__ == "__main__":
-    from dotenv import load_dotenv
-
     import db
 
-    load_dotenv(Path(__file__).with_name(".env"))
-    conn = db.connect(os.environ["DB_PATH"])
+    config.load_env()
+    conn = db.connect(config.db_path())
     ensure_schema(conn)
     if sys.argv[1:] == ["--prices"]:
         print(f"updated prices for {update_prices(conn)} fund(s)")
@@ -352,8 +351,7 @@ if __name__ == "__main__":
         except Exception as exc:
             print(f"couldn't fetch the gold rate right now: {exc}")
     elif len(sys.argv) == 2:
-        pws = [os.environ.get("CAS_PASSWORD"), os.environ.get("CDSL_CAS_PASSWORD")]
-        data = parse_cas(sys.argv[1], pws)
+        data = parse_cas(sys.argv[1], config.cas_passwords())
         result = save_cas(conn, data, sys.argv[1])
         if result is None:
             print("already saved, nothing new")

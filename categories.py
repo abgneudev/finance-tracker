@@ -16,7 +16,9 @@ import json
 import re
 from pathlib import Path
 
-CATEGORIES_FILE = Path(__file__).with_name("data") / "manual" / "categories.json"
+import config
+
+CATEGORIES_FILE = config.CATEGORIES_FILE
 
 # id: (label, kind, icon)
 CATEGORIES = {

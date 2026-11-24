@@ -11,6 +11,7 @@ import pytest
 
 import db
 import gmail_client
+import config
 import investments
 import main
 from fakes import sample_cas, sample_statement
@@ -232,8 +233,8 @@ def test_check_once_price_failures_are_only_warnings(conn, logs, fake_check):
 
 @pytest.fixture
 def no_dotenv(monkeypatch):
-    """main() calls load_dotenv(): keep the real .env out of tests."""
-    monkeypatch.setattr(main, "load_dotenv", lambda *a, **k: None)
+    """main() loads .env: keep the real .env out of tests."""
+    monkeypatch.setattr(config, "load_env", lambda: None)
 
 
 def test_main_once_creates_db_and_survives_failure(isolated, logs, no_dotenv, monkeypatch):

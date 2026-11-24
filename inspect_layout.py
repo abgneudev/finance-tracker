@@ -1,11 +1,11 @@
 """Print the LAYOUT of a statement PDF with every personal detail masked."""
-import os
 import re
 import sys
 from collections import Counter
 
 import pdfplumber
-from dotenv import load_dotenv
+
+import config
 
 KEEP = {
     "s", "no", "no.", "sr", "sl", "date", "value", "txn", "transaction", "tran", "posted",
@@ -31,7 +31,7 @@ def mask(text):
 
 
 def main(path):
-    with pdfplumber.open(path, password=os.environ["STATEMENT_PASSWORD"]) as pdf:
+    with pdfplumber.open(path, password=config.statement_password()) as pdf:
         print(f"pages: {len(pdf.pages)}")
         for i, page in enumerate(pdf.pages[:2]):
             print(f"\n===== page {i}  width={page.width:.0f} height={page.height:.0f}")
@@ -58,5 +58,5 @@ def main(path):
 
 
 if __name__ == "__main__":
-    load_dotenv()
+    config.load_env()
     main(sys.argv[1])
