@@ -53,4 +53,5 @@ Phase 3, redesign: keep terminal theme, make it feel like a personal tool, not a
 
 ## Progress
 Phase 1 done. Step 16: ruff format on all Python (AST-identical; A, B, C, E unchanged). 32 ruff check findings left (mostly E501).
-Next: fix-later list, then phase 2.
+Fix-later 1, 2, 3, 5 DONE (one commit each; tests that pinned the old behaviour updated; A, B, C, E unchanged vs step16).
+Next: fix-later 4 (absolute paths, data change), then phase 2.

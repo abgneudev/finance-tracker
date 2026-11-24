@@ -13,7 +13,6 @@ from finance_tracker.services.portfolio import gold_action, portfolio
 from finance_tracker.services.stamp import db_stamp
 from finance_tracker.services.sync import run_sync
 from finance_tracker.web import app_mode, guards
-from finance_tracker.web.guards import PORT
 
 HERE = config.PROJECT_ROOT
 PAGE = config.PAGE_FILE
@@ -28,7 +27,7 @@ def start_login():
     """Build the Google login link. Google sends you back to this page afterwards."""
     from finance_tracker.gmail import auth as google_auth
 
-    flow = google_auth.make_flow(f"http://localhost:{PORT}/")
+    flow = google_auth.make_flow(f"http://localhost:{guards.PORT}/")
     url = google_auth.login_link(flow)
     LOGIN["flow"] = flow
     return url
@@ -43,7 +42,7 @@ def finish_login(path):
     if flow is None:
         raise RuntimeError("no login in progress, press SYNC again")
     # the redirect is plain http://localhost; oauthlib insists on https in the string
-    flow.fetch_token(authorization_response=f"https://localhost:{PORT}{path}")
+    flow.fetch_token(authorization_response=f"https://localhost:{guards.PORT}{path}")
     google_auth.save_token(
         flow.credentials, HERE / gmail_client.TOKEN_FILE
     )  # inside the project folder

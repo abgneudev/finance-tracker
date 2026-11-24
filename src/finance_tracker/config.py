@@ -134,6 +134,5 @@ def cas_query():
 
 
 def web_port():
-    # Note: ft-web reads this at import, before .env is loaded, so today
-    # only a real environment variable changes the port, not .env.
+    # ft-web reads this again after load_env(), so WEB_PORT in .env counts.
     return int(_env("WEB_PORT", str(DEFAULT_WEB_PORT)))

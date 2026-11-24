@@ -76,6 +76,53 @@ def test_server_settings():
     )
 
 
+def run_server_main(monkeypatch, tmp_path, env_text):
+    """ft-web's main() with a made-up .env and no real server: returns the port it bound."""
+    from finance_tracker import config
+    from finance_tracker.web import server
+
+    env_file = tmp_path / ".env"
+    env_file.write_text(env_text)
+    monkeypatch.setattr(config, "ENV_FILE", env_file)
+    monkeypatch.setattr(guards, "PORT", guards.PORT)  # restored after the test
+    monkeypatch.setattr(guards, "ALLOWED_HOSTS", guards.ALLOWED_HOSTS)
+    monkeypatch.setattr(server, "refresh_prices_in_background", lambda: None)
+    bound = []
+
+    class FakeServer:
+        def __init__(self, address, handler):
+            bound.append(address)
+
+        def serve_forever(self):
+            pass
+
+    monkeypatch.setattr(server, "ThreadingHTTPServer", FakeServer)
+    server.main(["ft-web"])
+    return bound[0][1]
+
+
+# Changed (fix-later 5): WEB_PORT in .env used to be ignored (read before .env
+# was loaded); now it counts. No WEB_PORT anywhere still means 8000.
+def test_web_port_default_is_8000(isolated, monkeypatch, tmp_path):
+    monkeypatch.setenv("WEB_PORT", "1")
+    monkeypatch.delenv("WEB_PORT")  # recorded, so the test leaves no trace
+    assert run_server_main(monkeypatch, tmp_path, "") == 8000
+    assert guards.PORT == 8000
+    assert guards.ALLOWED_HOSTS == {"localhost:8000", "127.0.0.1:8000"}
+
+
+def test_web_port_from_dotenv(isolated, monkeypatch, tmp_path):
+    monkeypatch.setenv("WEB_PORT", "1")
+    monkeypatch.delenv("WEB_PORT")
+    assert run_server_main(monkeypatch, tmp_path, "WEB_PORT=8123\n") == 8123
+    assert guards.ALLOWED_HOSTS == {"localhost:8123", "127.0.0.1:8123"}
+
+
+def test_web_port_environment_beats_dotenv(isolated, monkeypatch, tmp_path):
+    monkeypatch.setenv("WEB_PORT", "8124")
+    assert run_server_main(monkeypatch, tmp_path, "WEB_PORT=8123\n") == 8124
+
+
 def test_db_path_default(monkeypatch):
     monkeypatch.delenv("DB_PATH")
     assert stamp.db_path() == Path("data/finance.db")

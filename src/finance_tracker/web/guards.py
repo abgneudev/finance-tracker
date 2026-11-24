@@ -2,8 +2,15 @@
 
 from finance_tracker import config
 
-PORT = config.web_port()  # read at import, before .env is loaded (see config.web_port)
+PORT = config.web_port()  # from the environment; ft-web calls use_port() once .env is loaded
 ALLOWED_HOSTS = {f"localhost:{PORT}", f"127.0.0.1:{PORT}"}
+
+
+def use_port(port):
+    """Set the port we serve on, and the Host headers that go with it."""
+    global PORT, ALLOWED_HOSTS
+    PORT = port
+    ALLOWED_HOSTS = {f"localhost:{port}", f"127.0.0.1:{port}"}
 
 
 def allowed(handler, post=False):
