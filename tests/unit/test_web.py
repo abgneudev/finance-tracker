@@ -4,6 +4,7 @@ import http.client
 import io
 import json
 import logging
+import re
 import subprocess
 import sys
 import threading
@@ -745,9 +746,22 @@ def test_page_links_its_css_and_js():
     assert "<style>" not in page and "<script>" not in page
 
 
+def test_page_loads_no_outside_fonts_or_scripts():
+    """Private tool: the page and its css never pull anything from another site."""
+    for text in (routes.PAGE.read_text(), (routes.PAGE.parent / "style.css").read_text()):
+        assert "googleapis" not in text and "@import" not in text
+        assert not re.search(r"""(src=|href=|url\()["']?(https?:)?//""", text)
+
+
 @pytest.mark.parametrize(
     "name, ctype",
-    [("style.css", "text/css; charset=utf-8"), ("app.js", "text/javascript; charset=utf-8")],
+    [
+        ("style.css", "text/css; charset=utf-8"),
+        ("app.js", "text/javascript; charset=utf-8"),
+        ("jetbrains-mono-400.woff2", "font/woff2"),
+        ("jetbrains-mono-700.woff2", "font/woff2"),
+        ("jetbrains-mono-800.woff2", "font/woff2"),
+    ],
 )
 def test_http_static_file(server, name, ctype):
     status, headers, body = call(server, "GET", "/static/" + name)
@@ -763,6 +777,7 @@ def test_http_static_file(server, name, ctype):
         "/static/../config.py",
         "/static/%2e%2e/config.py",
         "/static/nope.js",
+        "/static/OFL-JetBrainsMono.txt",
     ],
 )
 def test_http_static_other_paths_not_found(server, path):

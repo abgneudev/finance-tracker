@@ -31,6 +31,10 @@ PAGE_FILE = STATIC_DIR / "index.html"
 STATIC_FILES = {
     "style.css": "text/css; charset=utf-8",
     "app.js": "text/javascript; charset=utf-8",
+    # JetBrains Mono, self-hosted (SIL OFL 1.1, see OFL-JetBrainsMono.txt)
+    "jetbrains-mono-400.woff2": "font/woff2",
+    "jetbrains-mono-700.woff2": "font/woff2",
+    "jetbrains-mono-800.woff2": "font/woff2",
 }
 
 # Data you typed in yourself. It can't be rebuilt from PDFs, so it's kept
