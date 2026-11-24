@@ -5,11 +5,11 @@ import stat
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from fakes import FakeGmail, b64
 from google.auth.exceptions import RefreshError
 from google.oauth2.credentials import Credentials
 
-import gmail_client
-from fakes import FakeGmail, b64
+from finance_tracker.gmail import client as gmail_client
 
 
 def test_read_only_scope_and_queries():
@@ -89,7 +89,7 @@ def _token(expiry):
 
 def test_get_service_without_token_unattended(isolated, monkeypatch):
     monkeypatch.chdir(isolated.tmp)
-    with pytest.raises(RuntimeError, match=r"Gmail login needed: run `python gmail_client.py` once"):
+    with pytest.raises(RuntimeError, match=r"Gmail login needed: run `ft-poll --once` once"):
         gmail_client.get_service(interactive=False)
 
 

@@ -7,10 +7,13 @@ from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
-
-import db
-import investments as inv
 from fakes import FakeResponse, sample_cas
+
+from finance_tracker import convert
+from finance_tracker.market import amfi, ibja
+from finance_tracker.parsers import cas
+from finance_tracker.services import gold
+from finance_tracker.storage import db, holdings
 
 # ---------------------------------------------------------------- helpers
 
@@ -24,7 +27,7 @@ from fakes import FakeResponse, sample_cas
     (7123.4, 712340),
 ])
 def test_paise(amount, expected):
-    assert inv.paise(amount) == expected
+    assert convert.paise(amount) == expected
 
 
 @pytest.mark.parametrize("value, expected", [
@@ -35,12 +38,12 @@ def test_paise(amount, expected):
     (" 05-March-2024 ", "2024-03-05"),
 ])
 def test_iso(value, expected):
-    assert inv._iso(value) == expected
+    assert convert.any_date_to_iso(value) == expected
 
 
 def test_iso_rejects_other_formats():
     with pytest.raises(ValueError, match="unrecognised date"):
-        inv._iso("05/03/2024")
+        convert.any_date_to_iso("05/03/2024")
 
 
 # -------------------------------------------------- CAS parsing (fake casparser)
@@ -107,7 +110,7 @@ def fake_casparser(monkeypatch):
 
 def test_parse_cas_cams(fake_casparser):
     fake_casparser["data"] = cams_data()
-    out = inv.parse_cas("x.pdf", [None, "wrong", "right"])
+    out = cas.parse_cas("x.pdf", [None, "wrong", "right"])
     assert fake_casparser["calls"] == [("x.pdf", "wrong"), ("x.pdf", "right")]
     assert out == {
         "source": "CAMS",
@@ -126,7 +129,7 @@ def test_parse_cas_cams(fake_casparser):
 
 def test_parse_cas_cdsl(fake_casparser):
     fake_casparser["data"] = cdsl_data()
-    out = inv.parse_cas("y.pdf", ["right"])
+    out = cas.parse_cas("y.pdf", ["right"])
     assert out["source"] == "CDSL"
     assert out["period_from"] is None
     assert out["period_to"] == "2024-03-31"
@@ -146,15 +149,15 @@ def test_parse_cas_cdsl(fake_casparser):
 def test_parse_cas_no_password_works(fake_casparser):
     with pytest.raises(ValueError, match="could not open CAS with any configured password: "
                                          "bad password wrong"):
-        inv.parse_cas("x.pdf", ["wrong"])
+        cas.parse_cas("x.pdf", ["wrong"])
     with pytest.raises(ValueError, match="any configured password: None"):
-        inv.parse_cas("x.pdf", [None, ""])
+        cas.parse_cas("x.pdf", [None, ""])
 
 
 def test_parse_cas_refuses_when_casparser_warns(fake_casparser):
     fake_casparser["data"] = cams_data(warnings=["first problem", "second problem"])
     with pytest.raises(ValueError, match=r"casparser flagged 2 problem\(s\): first problem"):
-        inv.parse_cas("x.pdf", ["right"])
+        cas.parse_cas("x.pdf", ["right"])
 
 
 # ----------------------------------------------------------- CAS storage
@@ -163,14 +166,14 @@ def test_parse_cas_refuses_when_casparser_warns(fake_casparser):
 @pytest.fixture
 def conn(isolated):
     c = db.connect(isolated.db_path)
-    inv.ensure_schema(c)
+    holdings.ensure_schema(c)
     yield c
     c.close()
 
 
 def test_save_cas_and_duplicate(conn):
     data = sample_cas()
-    cas_id, count = inv.save_cas(conn, data, "data/raw/x.pdf", "msg-1")
+    cas_id, count = holdings.save_cas(conn, data, "data/raw/x.pdf", "msg-1")
     assert count == 2
     assert conn.execute("SELECT message_id, source, period_from, period_to, raw_pdf_path "
                         "FROM cas_statements").fetchall() == [
@@ -181,7 +184,7 @@ def test_save_cas_and_duplicate(conn):
         (cas_id, "mf", "Example Bluechip Fund - Direct Growth", "100001", "10.000", 100000, "120.00", 120000),
         (cas_id, "mf", "Example Liquid Fund - Direct Growth", "100002", "2.500", 500000, "2100.00", 525000),
     ]
-    assert inv.save_cas(conn, data, "data/raw/x.pdf", "msg-2") is None  # same source + period
+    assert holdings.save_cas(conn, data, "data/raw/x.pdf", "msg-2") is None  # same source + period
 
 
 # ----------------------------------------------------------- AMFI prices
@@ -202,18 +205,18 @@ Example AMC Mutual Fund
 
 def test_parse_amfi_nav():
     wanted = {"100001", "100002", "100004", "100005", "100006"}
-    assert inv.parse_amfi_nav(AMFI_TEXT, wanted) == {
+    assert amfi.parse_amfi_nav(AMFI_TEXT, wanted) == {
         "100001": ("2024-03-22", "125.5000"),
         "100002": ("2024-03-22", "2105.1234"),  # extra middle columns are fine
     }
 
 
 def test_update_prices_without_holdings_skips_network(conn):
-    assert inv.update_prices(conn) == 0
+    assert amfi.update_prices(conn) == 0
 
 
 def test_update_prices(conn, monkeypatch):
-    inv.save_cas(conn, sample_cas(), "x.pdf")
+    holdings.save_cas(conn, sample_cas(), "x.pdf")
     seen = []
 
     def fake_urlopen(req, timeout):
@@ -221,8 +224,8 @@ def test_update_prices(conn, monkeypatch):
         return FakeResponse(AMFI_TEXT.encode())
 
     monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
-    assert inv.update_prices(conn) == 2
-    assert seen == [(inv.AMFI_NAV_URL, "finance-tracker", 30)]
+    assert amfi.update_prices(conn) == 2
+    assert seen == [(amfi.AMFI_NAV_URL, "finance-tracker", 30)]
     assert conn.execute("SELECT * FROM nav_prices ORDER BY amfi").fetchall() == [
         ("100001", "2024-03-22", "125.5000"), ("100002", "2024-03-22", "2105.1234")]
 
@@ -243,44 +246,44 @@ IBJA_HTML = """
 
 
 def test_parse_ibja_newest_day_prefers_pm():
-    assert inv.parse_ibja(IBJA_HTML, "916") == {
+    assert ibja.parse_ibja(IBJA_HTML, "916") == {
         "per_gram": 601000, "as_of": "2024-03-22", "session": "PM", "source": "IBJA", "purity": "916"}
 
 
 def test_parse_ibja_falls_back_to_am_when_pm_missing():
-    assert inv.parse_ibja(IBJA_HTML) == {
+    assert ibja.parse_ibja(IBJA_HTML) == {
         "per_gram": 655000, "as_of": "2024-03-22", "session": "AM", "source": "IBJA", "purity": "999"}
 
 
 def test_parse_ibja_layout_changed():
     with pytest.raises(ValueError, match="couldn't find IBJA gold rates"):
-        inv.parse_ibja("<html>nothing</html>")
+        ibja.parse_ibja("<html>nothing</html>")
 
 
 # ------------------------------------------------- manual assets (gold)
 
 
 def test_load_assets_defaults(isolated):
-    assert inv.load_assets() == {"gold_lots": [], "gold_rate": None, "gold_purity": "999"}
+    assert gold.load_assets() == {"gold_lots": [], "gold_rate": None, "gold_purity": "999"}
 
 
 def test_add_and_delete_gold(isolated):
-    inv.add_gold("2024-03-01", "10.5", "60000", "ring")
-    inv.add_gold("01-Mar-2024", 2, 12000.5, "x" * 100)
-    lots = inv.load_assets()["gold_lots"]
+    gold.add_gold("2024-03-01", "10.5", "60000", "ring")
+    gold.add_gold("01-Mar-2024", 2, 12000.5, "x" * 100)
+    lots = gold.load_assets()["gold_lots"]
     assert lots == [
         {"id": 1, "bought_on": "2024-03-01", "grams": "10.5", "paid": 6000000, "note": "ring"},
         {"id": 2, "bought_on": "2024-03-01", "grams": "2", "paid": 1200050, "note": "x" * 80},
     ]
-    inv.delete_gold("1")
-    assert [g["id"] for g in inv.load_assets()["gold_lots"]] == [2]
-    inv.add_gold("2024-03-02", "1", "100")
-    assert [g["id"] for g in inv.load_assets()["gold_lots"]] == [2, 3]
+    gold.delete_gold("1")
+    assert [g["id"] for g in gold.load_assets()["gold_lots"]] == [2]
+    gold.add_gold("2024-03-02", "1", "100")
+    assert [g["id"] for g in gold.load_assets()["gold_lots"]] == [2, 3]
 
 
 def test_assets_file_format(isolated):
-    inv.add_gold("2024-03-01", "1", "100")
-    assert isolated.assets_file.read_text() == json.dumps(inv.load_assets(), indent=2)
+    gold.add_gold("2024-03-01", "1", "100")
+    assert isolated.assets_file.read_text() == json.dumps(gold.load_assets(), indent=2)
     assert not isolated.assets_file.with_suffix(".tmp").exists()
 
 
@@ -291,35 +294,35 @@ def test_assets_file_format(isolated):
 ])
 def test_add_gold_rejects_bad_input(isolated, args, message):
     with pytest.raises(ValueError, match=message):
-        inv.add_gold(*args)
+        gold.add_gold(*args)
     assert not isolated.assets_file.exists()
 
 
 def test_set_gold_rate(isolated):
-    inv.set_gold_rate("6500.5", as_of="2024-03-22")
-    assert inv.load_assets()["gold_rate"] == {
+    gold.set_gold_rate("6500.5", as_of="2024-03-22")
+    assert gold.load_assets()["gold_rate"] == {
         "per_gram": 650050, "as_of": "2024-03-22", "source": "manual", "purity": "999"}
-    inv.set_gold_rate(6000)
-    assert inv.load_assets()["gold_rate"]["as_of"] == date.today().isoformat()
+    gold.set_gold_rate(6000)
+    assert gold.load_assets()["gold_rate"]["as_of"] == date.today().isoformat()
     with pytest.raises(ValueError, match="gold rate must be more than 0"):
-        inv.set_gold_rate("0")
+        gold.set_gold_rate("0")
 
 
 def test_set_gold_purity(isolated):
-    inv.set_gold_purity("916")
-    assert inv.load_assets()["gold_purity"] == "916"
+    gold.set_gold_purity("916")
+    assert gold.load_assets()["gold_purity"] == "916"
     with pytest.raises(ValueError, match="purity must be 999"):
-        inv.set_gold_purity("750")
-    assert inv.GOLD_PURITIES == {"999": "24K", "916": "22K"}
+        gold.set_gold_purity("750")
+    assert ibja.GOLD_PURITIES == {"999": "24K", "916": "22K"}
 
 
 def test_update_gold_rate_skips_without_gold(isolated):
-    assert inv.update_gold_rate() is None  # and no network call (it would raise)
+    assert gold.update_gold_rate() is None  # and no network call (it would raise)
 
 
 def test_update_gold_rate(isolated, monkeypatch):
-    inv.add_gold("2024-03-01", "1", "100")
-    inv.set_gold_purity("916")
+    gold.add_gold("2024-03-01", "1", "100")
+    gold.set_gold_purity("916")
     seen = []
 
     def fake_urlopen(req, timeout):
@@ -327,13 +330,13 @@ def test_update_gold_rate(isolated, monkeypatch):
         return FakeResponse(IBJA_HTML.encode())
 
     monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
-    rate = inv.update_gold_rate()
-    assert seen == [(inv.IBJA_URL, inv.BROWSER_UA, 20)]
+    rate = gold.update_gold_rate()
+    assert seen == [(ibja.IBJA_URL, ibja.BROWSER_UA, 20)]
     assert rate["per_gram"] == 601000
-    assert inv.load_assets()["gold_rate"] == rate
-    assert len(inv.load_assets()["gold_lots"]) == 1
+    assert gold.load_assets()["gold_rate"] == rate
+    assert len(gold.load_assets()["gold_lots"]) == 1
 
 
 def test_update_gold_rate_forced_and_offline(isolated):
     with pytest.raises(OSError):
-        inv.update_gold_rate(force=True)
+        gold.update_gold_rate(force=True)

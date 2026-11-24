@@ -1,10 +1,10 @@
-"""SYNC: run main.py --once in its own process and summarise what it logged.
+"""SYNC: run `ft-poll --once` in its own process and summarise what it logged.
 
-The summary is read from main.py's log text, so the messages matched below
-must stay word-for-word the same as the ones main.py (and the Gmail client)
+The summary is read from the poller's log text, so the messages matched below
+must stay word-for-word the same as the ones the poller (and the Gmail client)
 write. tests/unit/test_sync_summary.py feeds exact sample lines through here.
 
-Both background programs are started by file path from the project folder.
+Both background programs are started as `python -m <module>` from the project folder.
 """
 import re
 import subprocess
@@ -13,25 +13,25 @@ import sys
 from finance_tracker import config
 
 HERE = config.PROJECT_ROOT
-# main.py's log format is "%(asctime)s %(levelname)s %(message)s"
+# the poller's log format is "%(asctime)s %(levelname)s %(message)s"
 LOG_LINE = re.compile(r"^\S+ \S+ (INFO|WARNING|ERROR) (.*)$")
 
 
 def run_sync():
     """Run the pipeline in its own process and summarise what it printed.
 
-    stdin is closed, so main.py runs non-interactively: if the Gmail login
+    stdin is closed, so the poller runs non-interactively: if the Gmail login
     has expired it reports that instead of waiting for input.
     """
     proc = subprocess.run(
-        [sys.executable, str(HERE / "main.py"), "--once"],
+        [sys.executable, "-m", "finance_tracker.cli.poll", "--once"],
         cwd=HERE, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=config.SYNC_TIMEOUT,
     )
     return read_sync_output(proc.stdout + proc.stderr, proc.returncode)
 
 
 def read_sync_output(out, returncode):
-    """main.py's combined stdout + stderr and exit code -> the summary the page shows."""
+    """The poller's combined stdout + stderr and exit code -> the summary the page shows."""
     if "Gmail login needed" in out:
         return {"status": "login_needed"}
     lines = [m.group(2).strip() for m in map(LOG_LINE.match, out.splitlines()) if m]
@@ -50,6 +50,6 @@ def read_sync_output(out, returncode):
 def refresh_prices_in_background():
     """On startup, fetch today's fund prices (quietly, in its own process)."""
     subprocess.Popen(
-        [sys.executable, str(HERE / "investments.py"), "--prices"], cwd=HERE,
+        [sys.executable, "-m", "finance_tracker.cli.investments", "--prices"], cwd=HERE,
         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )

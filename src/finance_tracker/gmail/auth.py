@@ -1,10 +1,10 @@
 """Google login and the saved token, shared by the terminal (gmail/client.py)
-and the web page's SYNC button (web.py).
+and the web page's Gmail login (web/routes.py).
 
 The caller always says which token file to use. The two callers resolve it
 differently on purpose (unchanged behaviour, see fix-later item 4):
-  - gmail_client / main.py: credentials/token.json relative to the folder you run from
-  - web.py: credentials/token.json inside the project folder
+  - gmail/client.py and ft-poll: credentials/token.json relative to the folder you run from
+  - ft-web: credentials/token.json inside the project folder
 """
 import os
 from pathlib import Path

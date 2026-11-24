@@ -474,7 +474,7 @@ async function sync() {
     await load(state.month);
     await loadPortfolio();
   } catch (e) {
-    toast("SYNC FAILED · IS web.py RUNNING?", true);
+    toast("SYNC FAILED · IS ft-web RUNNING?", true);
   } finally {
     btn.disabled = false; btn.classList.remove("busy"); $("sync-label").textContent = "SYNC GMAIL";
   }

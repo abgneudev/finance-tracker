@@ -10,8 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
-import categories
-import investments
+from finance_tracker.services import categorize as categories
 from finance_tracker.services import category_rules, gold
 
 
@@ -43,11 +42,10 @@ def isolated(tmp_path, monkeypatch):
     assets_file = manual / "assets.json"
 
     _redirect_defaults(monkeypatch, categories, categories.CATEGORIES_FILE, categories_file)
-    _redirect_defaults(monkeypatch, investments, investments.ASSETS_FILE, assets_file)
+    _redirect_defaults(monkeypatch, gold, gold.ASSETS_FILE, assets_file)
     monkeypatch.setattr(categories, "CATEGORIES_FILE", categories_file)
     monkeypatch.setattr(category_rules, "PERSONAL_RULES_FILE", manual / "category_rules.json")
-    monkeypatch.setattr(investments, "ASSETS_FILE", assets_file)
-    monkeypatch.setattr(gold, "ASSETS_FILE", assets_file)  # read by services.stamp.db_stamp
+    monkeypatch.setattr(gold, "ASSETS_FILE", assets_file)  # also read by services.stamp.db_stamp
 
     db_path = tmp_path / "test.db"
     monkeypatch.setenv("DB_PATH", str(db_path))

@@ -2,11 +2,10 @@
 import sqlite3
 
 import pytest
-
-import db
-import investments as inv
-import queries as q
 from fakes import sample_cas, sample_statement, statement, txn
+
+from finance_tracker.storage import db, holdings
+from finance_tracker.storage import queries as q
 
 
 @pytest.fixture
@@ -112,7 +111,7 @@ def test_read_only_connect(isolated, filled):
 
 
 def test_read_only_connect_missing_db(isolated):
-    with pytest.raises(FileNotFoundError, match=r"no database at .*Run `python main.py --once` first"):
+    with pytest.raises(FileNotFoundError, match=r"no database at .*Run `ft-poll --once` first"):
         q.connect(isolated.tmp / "missing.db")
 
 
@@ -179,13 +178,13 @@ def test_latest_holdings_without_investment_tables(conn):
 
 
 def test_latest_holdings_without_any_cas(conn):
-    inv.ensure_schema(conn)
+    holdings.ensure_schema(conn)
     assert q.latest_holdings(conn) == (None, [])
 
 
 def test_latest_holdings_uses_newest_cas_and_newer_navs(conn):
-    inv.save_cas(conn, sample_cas("2024-02-29"), "old.pdf")
-    inv.save_cas(conn, sample_cas("2024-03-31"), "new.pdf")
+    holdings.save_cas(conn, sample_cas("2024-02-29"), "old.pdf")
+    holdings.save_cas(conn, sample_cas("2024-03-31"), "new.pdf")
     with conn:
         conn.executemany("INSERT INTO nav_prices VALUES (?, ?, ?)", [
             ("100001", "2024-03-30", "119.00"),   # older than the statement: ignored

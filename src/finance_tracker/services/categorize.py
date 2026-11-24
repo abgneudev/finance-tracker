@@ -16,7 +16,7 @@ import json
 import re
 from pathlib import Path
 
-from files import write_json
+from finance_tracker.files import write_json
 from finance_tracker import config
 from finance_tracker.services.category_rules import (  # noqa: F401
     _BUILTIN,

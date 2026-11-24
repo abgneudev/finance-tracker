@@ -2,9 +2,9 @@
 from contextlib import contextmanager
 
 import pytest
+from fakes import FAKE_TXN_ID
 
 from finance_tracker.parsers import bank as sp
-from fakes import FAKE_TXN_ID
 
 # ------------------------------------------------------------ small helpers
 

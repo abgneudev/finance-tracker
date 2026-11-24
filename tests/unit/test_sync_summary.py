@@ -16,13 +16,12 @@ from types import SimpleNamespace
 import pytest
 from fakes import sample_cas, sample_statement
 
-import db
-import gmail_client
-import investments
-import main
-from finance_tracker.services import ingest
 from finance_tracker import config
+from finance_tracker.cli import poll
+from finance_tracker.gmail import client as gmail_client
+from finance_tracker.services import ingest
 from finance_tracker.services.sync import read_sync_output
+from finance_tracker.storage import db, holdings
 
 # ------------------------------------------------- 1. exact sample lines
 
@@ -115,7 +114,7 @@ LOGIN_NEEDED = """\
 Traceback (most recent call last):
   File "main.py", line 114, in main
     check_once(conn)
-RuntimeError: Gmail login needed: run `python gmail_client.py` once to log in
+RuntimeError: Gmail login needed: run `ft-poll --once` once to log in
 """
 
 
@@ -188,9 +187,9 @@ def counts(out):
 
 def run_check(db_path):
     conn = db.connect(db_path)
-    investments.ensure_schema(conn)
+    holdings.ensure_schema(conn)
     try:
-        main.check_once(conn)
+        ingest.check_once(conn)
     finally:
         conn.close()
 
@@ -220,7 +219,7 @@ def test_contract_login_needed(isolated, main_log, monkeypatch):
     monkeypatch.chdir(isolated.tmp)  # the token path is relative: no credentials/ here
     monkeypatch.setattr(config, "load_env", lambda: None)
     monkeypatch.setattr(sys, "argv", ["main.py", "--once"])
-    main.main()
+    poll.main()
     text = main_log.getvalue()
     assert "check failed, will try again next time" in text
     assert read_sync_output(text, 0) == {"status": "login_needed"}

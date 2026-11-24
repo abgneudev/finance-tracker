@@ -8,7 +8,7 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-from files import write_json
+from finance_tracker.files import write_json
 from finance_tracker import config
 from finance_tracker.convert import any_date_to_iso as _iso
 from finance_tracker.convert import paise

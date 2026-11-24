@@ -8,6 +8,10 @@ version = "0.0.0"
 requires-python = ">=3.12"
 # runtime dependencies stay in requirements.txt for now
 
+[project.scripts]
+ft-poll = "finance_tracker.cli.poll:main"
+ft-web = "finance_tracker.web.server:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
@@ -17,8 +21,8 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# root modules (main, web, db, ...) still live at the repo root; finance_tracker is installed
-pythonpath = [".", "tests"]
+# finance_tracker is installed (pip install -e .); tests/ holds the shared fakes
+pythonpath = ["tests"]
 addopts = "-ra"
 
 [tool.ruff]

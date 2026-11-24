@@ -1,4 +1,4 @@
-"""Characterization tests for web.py: business logic, sync log reading, and the HTTP API."""
+"""Characterization tests for the web app (ft-web): business logic, sync log reading, and the HTTP API."""
 import http.client
 import io
 import json
@@ -15,14 +15,12 @@ from types import SimpleNamespace
 import pytest
 from fakes import sample_cas, sample_statement, statement, txn
 
-import categories as cats
-import db
-import gmail_client
-import investments as inv
-import main
-from finance_tracker.services import ingest
-import web
-from finance_tracker.web import app_mode, routes
+from finance_tracker.gmail import client as gmail_client
+from finance_tracker.market import ibja
+from finance_tracker.services import cashflow, gold, ingest, portfolio, stamp, sync
+from finance_tracker.services import categorize as cats
+from finance_tracker.storage import db, holdings
+from finance_tracker.web import app_mode, guards, routes
 
 # ------------------------------------------------------------- test data
 
@@ -30,13 +28,13 @@ from finance_tracker.web import app_mode, routes
 def fill_db(path):
     """Two accounts and a CAS, all made up."""
     conn = db.connect(path)
-    inv.ensure_schema(conn)
+    holdings.ensure_schema(conn)
     db.save_statement(conn, sample_statement(), "a.pdf")
     db.save_statement(conn, statement([
         txn(1, "2024-03-10", 500000, credit=500000, counterparty=None, description="NEFT/UNNAMED"),
         txn(2, "2024-03-11", 499000, debit=1000, counterparty=None, description="ATM/CASH"),
     ], account_last4="8765", start="2024-03-01", end="2024-03-31", opening=0), "b.pdf")
-    inv.save_cas(conn, sample_cas(), "cas.pdf")
+    holdings.save_cas(conn, sample_cas(), "cas.pdf")
     with conn:
         conn.execute("INSERT INTO nav_prices VALUES ('100001', '2024-04-05', '131.00')")
         conn.execute("INSERT INTO processed_emails (message_id, status) VALUES ('m1', 'ok')")
@@ -47,28 +45,28 @@ def fill_db(path):
 
 
 def test_server_settings():
-    assert web.ALLOWED_HOSTS == {f"localhost:{web.PORT}", f"127.0.0.1:{web.PORT}"}
-    assert (web.IDLE_LIMIT, web.BYE_GRACE) == (300, 10)
-    assert web.PAGE == Path(web.__file__).parent / "src" / "finance_tracker" / "web" / "static" / "index.html"
+    assert guards.ALLOWED_HOSTS == {f"localhost:{guards.PORT}", f"127.0.0.1:{guards.PORT}"}
+    assert (app_mode.IDLE_LIMIT, app_mode.BYE_GRACE) == (300, 10)
+    assert routes.PAGE == Path(__file__).resolve().parents[2] / "src" / "finance_tracker" / "web" / "static" / "index.html"
 
 
 def test_db_path_default(monkeypatch):
     monkeypatch.delenv("DB_PATH")
-    assert web.db_path() == Path("data/finance.db")
+    assert stamp.db_path() == Path("data/finance.db")
 
 
 # ---------------------------------------------------------------- stamp
 
 
 def test_db_stamp_changes_with_any_watched_file(isolated):
-    assert web.db_stamp() == "0-0-0-0"
+    assert stamp.db_stamp() == "0-0-0-0"
     fill_db(isolated.db_path)
-    first = web.db_stamp()
+    first = stamp.db_stamp()
     assert first.split("-")[0] != "0"
     time.sleep(0.01)
     cats.set_category("fun", key="k")
-    assert web.db_stamp() != first
-    assert web.db_stamp().split("-")[3] != "0"
+    assert stamp.db_stamp() != first
+    assert stamp.db_stamp().split("-")[3] != "0"
 
 
 # ------------------------------------------------------------- category
@@ -83,7 +81,7 @@ def test_db_stamp_changes_with_any_watched_file(isolated):
     ("mf", None, None, "OTHER"),
 ])
 def test_asset_category(kind, fund_type, name, expected):
-    assert web.category(kind, fund_type, name) == expected
+    assert portfolio.category(kind, fund_type, name) == expected
 
 
 # ------------------------------------------------------------ cash split
@@ -103,7 +101,7 @@ def test_cash_split():
         entry("loan", credit=200000), entry("repay", debit=7000),
         entry(None, debit=300), entry(None, credit=700),
     ]
-    assert web.cash_split(ledger) == {
+    assert cashflow.cash_split(ledger) == {
         "split": {"income": 99000, "spend": 13000, "invest": 50000, "transfer": 1000,
                   "ignore": -500, "loan": -193000, "unsorted_out": 300, "unsorted_in": 700},
         "by_cat": [{"id": "food", "total": 8000}, {"id": "groceries", "total": 5000}],
@@ -112,7 +110,7 @@ def test_cash_split():
 
 
 def test_cash_split_empty():
-    assert web.cash_split([]) == {
+    assert cashflow.cash_split([]) == {
         "split": {"income": 0, "spend": 0, "invest": 0, "transfer": 0, "ignore": 0, "loan": 0,
                   "unsorted_out": 0, "unsorted_in": 0},
         "by_cat": [], "review": 0,
@@ -124,7 +122,7 @@ def test_categorized_ledger(isolated):
             ("2024-03-05", "SUNRISE RESTAURANT", 0, 10000, 95000, "4321", "400000000001", "POS/X"),
             ("2024-03-06", "ASHA VERMA", 500000, 0, 1, "4321", None, "UPI/x")]
     cats.set_category("family", payee="asha verma")
-    assert web.categorized_ledger(rows, frozenset({"400000000001"})) == [
+    assert cashflow.categorized_ledger(rows, frozenset({"400000000001"})) == [
         {"date": "2024-03-03", "payee": "SUNRISE RESTAURANT", "debit": 10000, "credit": 0,
          "balance": 90000, "key": "4321|2024-03-03|10000|0|90000|400000000001",
          "category": "food", "source": "auto"},
@@ -141,12 +139,12 @@ def test_categorized_ledger(isolated):
 
 def test_summary_missing_db(isolated):
     with pytest.raises(FileNotFoundError):
-        web.summary()
+        cashflow.summary()
 
 
 def test_summary_empty_db(isolated):
     db.connect(isolated.db_path).close()
-    out = web.summary()
+    out = cashflow.summary()
     assert {k: v for k, v in out.items() if k != "stamp"} == {
         "months": [], "accounts": [], "sync": {"ok": 0, "failed": 0, "skipped": 0, "last": None},
         "month": None,
@@ -155,7 +153,7 @@ def test_summary_empty_db(isolated):
 
 def test_summary_latest_month(isolated):
     fill_db(isolated.db_path)
-    out = web.summary()
+    out = cashflow.summary()
     assert out["months"] == ["2024-02", "2024-03"]
     assert out["accounts"] == [
         {"bank": "ICICI", "last4": "4321", "balance": 95000, "as_of": "2024-03-31"},
@@ -182,9 +180,9 @@ def test_summary_latest_month(isolated):
 
 def test_summary_month_choice(isolated):
     fill_db(isolated.db_path)
-    assert web.summary("2024-02")["month"]["count"] == 1
-    assert web.summary("2023-01")["month"]["id"] == "2024-03"  # unknown month: the latest
-    everything = web.summary("all")["month"]
+    assert cashflow.summary("2024-02")["month"]["count"] == 1
+    assert cashflow.summary("2023-01")["month"]["id"] == "2024-03"  # unknown month: the latest
+    everything = cashflow.summary("all")["month"]
     assert (everything["id"], everything["count"], len(everything["ledger"])) == ("all", 6, 6)
 
 
@@ -192,21 +190,21 @@ def test_summary_month_choice(isolated):
 
 
 def test_portfolio_missing_db(isolated):
-    out = web.portfolio()
+    out = portfolio.portfolio()
     assert {k: v for k, v in out.items() if k != "stamp"} == {
         "net_worth": 0, "parts": [{"label": "BANK", "value": 0}], "cash": [], "cas": None,
         "holdings": [],
         "gold": {"lots": [], "grams": "0", "paid": 0, "value": 0, "rate": None, "purity": "999",
-                 "purities": inv.GOLD_PURITIES},
+                 "purities": ibja.GOLD_PURITIES},
     }
 
 
 def test_portfolio(isolated):
     fill_db(isolated.db_path)
-    inv.add_gold("2024-03-01", "10.5", "60000")
-    inv.add_gold("2024-03-02", "2", "12000")
-    inv.set_gold_rate("6000", as_of="2024-03-22")
-    out = web.portfolio()
+    gold.add_gold("2024-03-01", "10.5", "60000")
+    gold.add_gold("2024-03-02", "2", "12000")
+    gold.set_gold_rate("6000", as_of="2024-03-22")
+    out = portfolio.portfolio()
     assert out["cas"] == {"source": "CAMS", "as_of": "2024-03-31"}
     assert out["holdings"] == [
         {"kind": "mf", "name": "Example Liquid Fund - Direct Growth", "category": "LIQUID",
@@ -218,18 +216,18 @@ def test_portfolio(isolated):
     ]
     assert out["cash"] == [{"label": "ICICI ••4321", "value": 95000, "as_of": "2024-03-31"},
                            {"label": "ICICI ••8765", "value": 499000, "as_of": "2024-03-31"}]
-    gold = out["gold"]
-    assert (gold["grams"], gold["paid"], gold["value"]) == ("12.5", 7200000, 7500000)
-    assert [lot["value"] for lot in gold["lots"]] == [6300000, 1200000]
+    gold_out = out["gold"]
+    assert (gold_out["grams"], gold_out["paid"], gold_out["value"]) == ("12.5", 7200000, 7500000)
+    assert [lot["value"] for lot in gold_out["lots"]] == [6300000, 1200000]
     assert out["parts"] == [{"label": "BANK", "value": 594000}, {"label": "GOLD", "value": 7500000},
                             {"label": "LIQUID", "value": 525000}, {"label": "EQUITY", "value": 131000}]
     assert out["net_worth"] == 8750000
 
 
 def test_portfolio_gold_without_rate_uses_price_paid(isolated):
-    inv.add_gold("2024-03-01", "1", "5000")
-    gold = web.portfolio()["gold"]
-    assert (gold["value"], gold["lots"][0]["value"], gold["rate"]) == (500000, 500000, None)
+    gold.add_gold("2024-03-01", "1", "5000")
+    gold_out = portfolio.portfolio()["gold"]
+    assert (gold_out["value"], gold_out["lots"][0]["value"], gold_out["rate"]) == (500000, 500000, None)
 
 
 def test_portfolio_value_rounding():
@@ -241,30 +239,30 @@ def test_portfolio_value_rounding():
 
 
 def test_gold_action_add_with_rate(isolated):
-    inv.set_gold_rate("6000")
-    assert web.gold_action("add", {"date": "2024-03-01", "grams": "1", "paid": "6000"}) is None
-    assert len(inv.load_assets()["gold_lots"]) == 1
+    gold.set_gold_rate("6000")
+    assert portfolio.gold_action("add", {"date": "2024-03-01", "grams": "1", "paid": "6000"}) is None
+    assert len(gold.load_assets()["gold_lots"]) == 1
 
 
 def test_gold_action_first_add_fetches_rate_and_warns_offline(isolated):
-    warning = web.gold_action("add", {"date": "2024-03-01", "grams": "1", "paid": "6000", "note": "n"})
+    warning = portfolio.gold_action("add", {"date": "2024-03-01", "grams": "1", "paid": "6000", "note": "n"})
     assert warning == "couldn't reach IBJA (OSError). Set a rate yourself below."
-    assert inv.load_assets()["gold_lots"][0]["note"] == "n"
+    assert gold.load_assets()["gold_lots"][0]["note"] == "n"
 
 
 def test_gold_action_other_actions(isolated):
-    inv.add_gold("2024-03-01", "1", "100")
-    assert web.gold_action("rate", {"rate": "6100"}) is None
-    assert inv.load_assets()["gold_rate"]["per_gram"] == 610000
-    assert web.gold_action("purity", {"purity": 916}).startswith("couldn't reach IBJA")
-    assert inv.load_assets()["gold_purity"] == "916"
-    assert web.gold_action("refresh", {}).startswith("couldn't reach IBJA")
-    assert web.gold_action("delete", {"id": 1}) is None
-    assert inv.load_assets()["gold_lots"] == []
+    gold.add_gold("2024-03-01", "1", "100")
+    assert portfolio.gold_action("rate", {"rate": "6100"}) is None
+    assert gold.load_assets()["gold_rate"]["per_gram"] == 610000
+    assert portfolio.gold_action("purity", {"purity": 916}).startswith("couldn't reach IBJA")
+    assert gold.load_assets()["gold_purity"] == "916"
+    assert portfolio.gold_action("refresh", {}).startswith("couldn't reach IBJA")
+    assert portfolio.gold_action("delete", {"id": 1}) is None
+    assert gold.load_assets()["gold_lots"] == []
     with pytest.raises(ValueError, match="unknown gold action"):
-        web.gold_action("melt", {})
+        portfolio.gold_action("melt", {})
     with pytest.raises(KeyError):
-        web.gold_action("add", {"date": "2024-03-01"})
+        portfolio.gold_action("add", {"date": "2024-03-01"})
 
 
 # ---------------------------------------------------------- run_sync
@@ -297,7 +295,7 @@ ValueError: balance mismatch at row 7
 
 def test_run_sync_summarises_main_output(monkeypatch):
     calls = fake_run(monkeypatch, stderr=SYNC_OUTPUT)
-    assert web.run_sync() == {
+    assert sync.run_sync() == {
         "status": "ok",
         "emails_new": 3,
         "cas_new": 1,
@@ -315,14 +313,14 @@ def test_run_sync_summarises_main_output(monkeypatch):
         ],
     }
     (cmd, kwargs), = calls
-    assert cmd == [sys.executable, str(web.HERE / "main.py"), "--once"]
-    assert kwargs == {"cwd": web.HERE, "stdin": subprocess.DEVNULL, "capture_output": True,
+    assert cmd == [sys.executable, "-m", "finance_tracker.cli.poll", "--once"]
+    assert kwargs == {"cwd": sync.HERE, "stdin": subprocess.DEVNULL, "capture_output": True,
                       "text": True, "timeout": 600}
 
 
 def test_run_sync_login_needed(monkeypatch):
     fake_run(monkeypatch, stderr="... ERROR check failed\nRuntimeError: Gmail login needed: run ...")
-    assert web.run_sync() == {"status": "login_needed"}
+    assert sync.run_sync() == {"status": "login_needed"}
 
 
 @pytest.mark.parametrize("output, returncode", [
@@ -331,12 +329,12 @@ def test_run_sync_login_needed(monkeypatch):
 ])
 def test_run_sync_error(monkeypatch, output, returncode):
     fake_run(monkeypatch, stderr=output, returncode=returncode)
-    assert web.run_sync()["status"] == "error"
+    assert sync.run_sync()["status"] == "error"
 
 
 def test_run_sync_without_log_lines_shows_last_five(monkeypatch):
     fake_run(monkeypatch, stdout="\n".join(f"line {i}" for i in range(8)), returncode=1)
-    out = web.run_sync()
+    out = sync.run_sync()
     assert out["log"] == ["line 3", "line 4", "line 5", "line 6", "line 7"]
     assert (out["emails_new"], out["txns_new"]) == (0, 0)
 
@@ -363,15 +361,15 @@ def test_run_sync_reads_what_main_really_logs(isolated, monkeypatch):
         monkeypatch.setattr(ingest, "update_prices", lambda conn: 0)
         monkeypatch.setattr(ingest, "update_gold_rate", lambda: None)
         conn = db.connect(isolated.db_path)
-        inv.ensure_schema(conn)
-        main.check_once(conn)
+        holdings.ensure_schema(conn)
+        ingest.check_once(conn)
         conn.close()
     finally:
         log.removeHandler(handler)
         log.setLevel(old_level)
 
     fake_run(monkeypatch, stderr=stream.getvalue())
-    out = web.run_sync()
+    out = sync.run_sync()
     assert (out["status"], out["emails_new"], out["txns_new"], out["cas_new"], out["emails_failed"]) == (
         "ok", 1, 4, 0, 0)
 
@@ -382,9 +380,9 @@ def test_run_sync_reads_what_main_really_logs(isolated, monkeypatch):
 def test_refresh_prices_in_background(monkeypatch):
     calls = []
     monkeypatch.setattr(subprocess, "Popen", lambda cmd, **kw: calls.append((cmd, kw)))
-    web.refresh_prices_in_background()
-    assert calls == [([sys.executable, str(web.HERE / "investments.py"), "--prices"],
-                      {"cwd": web.HERE, "stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL,
+    sync.refresh_prices_in_background()
+    assert calls == [([sys.executable, "-m", "finance_tracker.cli.investments", "--prices"],
+                      {"cwd": sync.HERE, "stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL,
                        "stderr": subprocess.DEVNULL})]
 
 
@@ -392,11 +390,11 @@ def test_start_login_builds_google_link(monkeypatch):
     monkeypatch.setenv("GOOGLE_CLIENT_ID", "fake-client-id.apps.googleusercontent.com")
     monkeypatch.setenv("GOOGLE_CLIENT_SECRET", "fake-secret")
     monkeypatch.setattr(routes, "LOGIN", {})
-    url = web.start_login()
+    url = routes.start_login()
     assert url.startswith("https://accounts.google.com/o/oauth2/auth?")
     for part in ("client_id=fake-client-id.apps.googleusercontent.com", "access_type=offline",
                  "prompt=consent", "gmail.readonly",
-                 f"redirect_uri=http%3A%2F%2Flocalhost%3A{web.PORT}%2F"):
+                 f"redirect_uri=http%3A%2F%2Flocalhost%3A{guards.PORT}%2F"):
         assert part in url
     assert "flow" in routes.LOGIN
 
@@ -407,8 +405,8 @@ def test_finish_login_saves_token(isolated, monkeypatch):
                            credentials=SimpleNamespace(to_json=lambda: '{"token": "fake"}'))
     monkeypatch.setattr(routes, "HERE", isolated.tmp)
     monkeypatch.setattr(routes, "LOGIN", {"flow": flow})
-    web.finish_login("/?code=abc&scope=x")
-    assert seen == [f"https://localhost:{web.PORT}/?code=abc&scope=x"]
+    routes.finish_login("/?code=abc&scope=x")
+    assert seen == [f"https://localhost:{guards.PORT}/?code=abc&scope=x"]
     token = isolated.tmp / "credentials" / "token.json"
     assert token.read_text() == '{"token": "fake"}'
     assert (token.stat().st_mode & 0o777) == 0o600
@@ -418,7 +416,7 @@ def test_finish_login_saves_token(isolated, monkeypatch):
 def test_finish_login_without_flow(monkeypatch):
     monkeypatch.setattr(routes, "LOGIN", {})
     with pytest.raises(RuntimeError, match="no login in progress, press SYNC again"):
-        web.finish_login("/?code=abc")
+        routes.finish_login("/?code=abc")
 
 
 # -------------------------------------------------------------- watchdog
@@ -437,8 +435,8 @@ def clock(monkeypatch):
         if state["sleeps"] > 50:
             raise AssertionError("watchdog never stopped")
 
-    monkeypatch.setattr(web.time, "time", lambda: state["now"])
-    monkeypatch.setattr(web.time, "sleep", sleep)
+    monkeypatch.setattr(app_mode.time, "time", lambda: state["now"])
+    monkeypatch.setattr(app_mode.time, "sleep", sleep)
     return state
 
 
@@ -454,7 +452,7 @@ def test_watchdog_stops_after_window_closed(clock, monkeypatch):
     now = clock["now"]
     monkeypatch.setattr(app_mode, "ACTIVITY", {"last": now, "bye": now - 9, "hold_until": 0})
     server = FakeServer()
-    web.watchdog(server)
+    app_mode.watchdog(server)
     assert server.stopped == 1
     assert clock["sleeps"] == 1  # 9s + 2s > 10s grace
 
@@ -462,7 +460,7 @@ def test_watchdog_stops_after_window_closed(clock, monkeypatch):
 def test_watchdog_stops_when_idle(clock, monkeypatch):
     monkeypatch.setattr(app_mode, "ACTIVITY", {"last": clock["now"] - 299, "bye": None, "hold_until": 0})
     server = FakeServer()
-    web.watchdog(server)
+    app_mode.watchdog(server)
     assert (server.stopped, clock["sleeps"]) == (1, 1)
 
 
@@ -470,17 +468,17 @@ def test_watchdog_waits_during_sync_and_login(clock, monkeypatch):
     now = clock["now"]
     monkeypatch.setattr(app_mode, "ACTIVITY", {"last": now - 1000, "bye": None, "hold_until": now + 5})
     server = FakeServer()
-    web.watchdog(server)
+    app_mode.watchdog(server)
     assert clock["sleeps"] == 3  # held until the login window passed
 
     clock["sleeps"] = 0
-    web.SYNC_LOCK.acquire()
-    clock["on_sleep"] = lambda st: st["sleeps"] == 4 and web.SYNC_LOCK.release()
+    app_mode.SYNC_LOCK.acquire()
+    clock["on_sleep"] = lambda st: st["sleeps"] == 4 and app_mode.SYNC_LOCK.release()
     try:
-        web.watchdog(server)
+        app_mode.watchdog(server)
     finally:
-        if web.SYNC_LOCK.locked():
-            web.SYNC_LOCK.release()
+        if app_mode.SYNC_LOCK.locked():
+            app_mode.SYNC_LOCK.release()
     assert clock["sleeps"] == 4 and server.stopped == 2  # lock freed during the 4th sleep
 
 
@@ -491,7 +489,7 @@ def test_watchdog_waits_during_sync_and_login(clock, monkeypatch):
 def server(isolated, monkeypatch):
     monkeypatch.setattr(app_mode, "ACTIVITY", {"last": 0, "bye": None, "hold_until": 0})
     monkeypatch.setattr(routes, "LOGIN", {})
-    srv = ThreadingHTTPServer(("127.0.0.1", 0), web.Handler)
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), routes.Handler)
     thread = threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
     thread.start()
     yield srv.server_address[1]
@@ -501,7 +499,7 @@ def server(isolated, monkeypatch):
 
 def call(port, method, path, body=None, headers=None, host=None):
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
-    all_headers = {"Host": host or f"127.0.0.1:{web.PORT}"}
+    all_headers = {"Host": host or f"127.0.0.1:{guards.PORT}"}
     all_headers.update(headers or {})
     data = json.dumps(body).encode() if body is not None else None
     try:
@@ -521,12 +519,12 @@ def test_http_page(server):
     assert status == 200
     assert headers["content-type"] == "text/html; charset=utf-8"
     assert headers["cache-control"] == "no-store"
-    assert body == web.PAGE.read_bytes()
-    assert call(server, "GET", "/", host=f"localhost:{web.PORT}")[0] == 200
+    assert body == routes.PAGE.read_bytes()
+    assert call(server, "GET", "/", host=f"localhost:{guards.PORT}")[0] == 200
 
 
 def test_page_links_its_css_and_js():
-    page = web.PAGE.read_text()
+    page = routes.PAGE.read_text()
     assert '<link rel="stylesheet" href="/static/style.css">' in page
     assert '<script src="/static/app.js"></script>' in page
     assert "<style>" not in page and "<script>" not in page
@@ -537,7 +535,7 @@ def test_page_links_its_css_and_js():
 def test_http_static_file(server, name, ctype):
     status, headers, body = call(server, "GET", "/static/" + name)
     assert (status, headers["content-type"], headers["cache-control"]) == (200, ctype, "no-store")
-    assert body == (web.PAGE.parent / name).read_bytes()
+    assert body == (routes.PAGE.parent / name).read_bytes()
 
 
 @pytest.mark.parametrize("path", ["/static/index.html", "/static/", "/static/../config.py",
@@ -591,7 +589,7 @@ def test_http_summary_and_month_param(server, isolated):
 
 def test_http_stamp_and_portfolio(server, isolated):
     fill_db(isolated.db_path)
-    assert json.loads(call(server, "GET", "/api/stamp")[2]) == {"stamp": web.db_stamp()}
+    assert json.loads(call(server, "GET", "/api/stamp")[2]) == {"stamp": stamp.db_stamp()}
     assert json.loads(call(server, "GET", "/api/portfolio")[2])["net_worth"] == 594000 + 525000 + 131000
 
 
@@ -617,7 +615,7 @@ def test_http_category(server, isolated):
 def test_http_bad_json_is_400(server):
     conn = http.client.HTTPConnection("127.0.0.1", server, timeout=10)
     conn.request("POST", "/api/category", body=b"{not json",
-                 headers={"Host": f"127.0.0.1:{web.PORT}", "X-Treasury": "1"})
+                 headers={"Host": f"127.0.0.1:{guards.PORT}", "X-Treasury": "1"})
     resp = conn.getresponse()
     assert resp.status == 400
     assert json.loads(resp.read())["status"] == "error"
@@ -658,11 +656,11 @@ def test_http_unexpected_get_error_drops_connection(server, monkeypatch):
 def test_http_sync(server, monkeypatch):
     monkeypatch.setattr(routes, "run_sync", lambda: {"status": "ok", "emails_new": 0})
     assert json.loads(post(server, "/api/sync")[2]) == {"status": "ok", "emails_new": 0}
-    web.SYNC_LOCK.acquire()
+    app_mode.SYNC_LOCK.acquire()
     try:
         assert json.loads(post(server, "/api/sync")[2]) == {"status": "busy"}
     finally:
-        web.SYNC_LOCK.release()
+        app_mode.SYNC_LOCK.release()
 
 
 def test_http_login_start(server, monkeypatch):

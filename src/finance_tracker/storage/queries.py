@@ -11,7 +11,7 @@ from pathlib import Path
 def connect(db_path):
     path = Path(db_path).resolve()
     if not path.exists():
-        raise FileNotFoundError(f"no database at {path}. Run `python main.py --once` first.")
+        raise FileNotFoundError(f"no database at {path}. Run `ft-poll --once` first.")
     return sqlite3.connect(f"file:{path}?mode=ro", uri=True)
 
 

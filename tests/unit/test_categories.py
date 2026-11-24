@@ -7,7 +7,7 @@ import json
 
 import pytest
 
-import categories as cats
+from finance_tracker.services import categorize as cats
 
 REFUND_REF = "400000000001"
 

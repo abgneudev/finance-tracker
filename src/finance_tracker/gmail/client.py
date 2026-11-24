@@ -1,9 +1,9 @@
-"""Read-only Gmail access (package copy; root gmail_client.py is a wrapper).
+"""Read-only Gmail access.
 
 Run on its own to log in and list matching emails:
-    python gmail_client.py
-    python gmail_client.py 'subject:"Bank Statement from"'
-    python gmail_client.py --download        # also save the PDFs to data/raw/
+    python -m finance_tracker.gmail.client
+    python -m finance_tracker.gmail.client 'subject:"Bank Statement from"'
+    python -m finance_tracker.gmail.client --download        # also save the PDFs to data/raw/
 """
 import argparse
 import base64
@@ -49,7 +49,7 @@ def get_service(interactive=True):
     creds = google_auth.load_token(TOKEN_FILE)   # relative to the folder you run from
     if creds is None:
         if not interactive:
-            raise RuntimeError("Gmail login needed: run `python gmail_client.py` once to log in")
+            raise RuntimeError("Gmail login needed: run `ft-poll --once` once to log in")
         creds = _login()
 
     google_auth.save_token(creds, TOKEN_FILE)
@@ -125,3 +125,7 @@ def main():
             for path in download_pdfs(service, message_id, config.raw_pdf_dir(default=config.DEFAULT_RAW_PDF_DIR)):
                 print(f"  saved:   {path}")
         print()
+
+
+if __name__ == "__main__":
+    main()

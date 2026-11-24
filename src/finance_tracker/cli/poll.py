@@ -1,7 +1,7 @@
 """Poll Gmail for statements: check now, then every POLL_INTERVAL.
 
-    python main.py           # check now, then every POLL_INTERVAL (Ctrl+C to stop)
-    python main.py --once    # a single check, then exit (asks you to log in if needed)
+    ft-poll           # check now, then every POLL_INTERVAL (Ctrl+C to stop)
+    ft-poll --once    # a single check, then exit (asks you to log in if needed)
 """
 import argparse
 import logging
@@ -45,3 +45,7 @@ def main():
             break
         log.info("next check in %s", interval_text)
         time.sleep(interval)
+
+
+if __name__ == "__main__":
+    main()

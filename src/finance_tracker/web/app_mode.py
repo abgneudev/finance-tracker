@@ -1,4 +1,4 @@
-"""App mode (web.py --app, used by Treasury.vbs): stop by itself once the window is closed."""
+"""App mode (ft-web --app, used by Treasury.vbs): stop by itself once the window is closed."""
 import threading
 import time
 

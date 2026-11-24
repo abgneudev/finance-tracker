@@ -46,7 +46,7 @@ DEFAULT_RAW_PDF_DIR = "data/raw"
 
 WEB_HOST = "127.0.0.1"   # this computer only, not your network
 DEFAULT_WEB_PORT = 8000
-SYNC_TIMEOUT = 600       # seconds a SYNC (main.py --once) may take
+SYNC_TIMEOUT = 600       # seconds a SYNC (ft-poll --once) may take
 APP_IDLE_LIMIT = 300     # app mode: stop if the page hasn't called for 5 min
 APP_BYE_GRACE = 10       # app mode: after the window closes, wait this long (a reload?)
 LOGIN_HOLD = 300         # app mode: don't stop while you're signing in at Google
@@ -129,6 +129,6 @@ def cas_query():
 
 
 def web_port():
-    # Note: web.py reads this at import, before .env is loaded, so today
+    # Note: ft-web reads this at import, before .env is loaded, so today
     # only a real environment variable changes the port, not .env.
     return int(_env("WEB_PORT", str(DEFAULT_WEB_PORT)))
